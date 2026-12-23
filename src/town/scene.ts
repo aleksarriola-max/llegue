@@ -215,7 +215,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   const smoke = chimneys.flatMap((c, k) => Array.from({ length: 6 }, (_, i) => { const s = new THREE.Sprite(smokeMat.clone()); scene.add(s); return { s, c, f: i / 6 + k * 0.03 } }))
 
   // state
-  let look: Look | null = null, day = 0, goal = 0, act: Act = null, living = false, staged: Staged | null = null, stagedAt = 0, gone = false, frame = 0, clock = 0
+  let look: Look | null = null, day = 0, goal = 0, act: Act = null, living = false, entering = false, staged: Staged | null = null, stagedAt = 0, gone = false, frame = 0, clock = 0
   let gloom = 0, lit = -1, warm = 0, size = { w: 2, h: 1 }, density = 1, slow = 0, frames = 0, wide = true, calls = 0, triangles = 0
   const pointer = { x: 0, y: 0 }, eye = new THREE.Vector3(0, 14, 34), aim = new THREE.Vector3(), eyeTo = new THREE.Vector3(), aimTo = new THREE.Vector3(), offset = { x: 0, y: 0 }
   let turn = 0, fov = 26, first = true, walkersAt = 0
@@ -252,12 +252,12 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     for (const o of Object.values(held)) o.visible = false
     const busy = new Set<Who>()
     if (staged) {
-      const s = SPOT[staged.place], age = clock - stagedAt
+      const s = SPOT[staged.place]
       for (const m of staged.marks) {
         if (!mine(m.who)) continue
         busy.add(m.who)
         const a = actors[m.who], x = s.x + m.at[0], z = s.z + m.at[1] - 0.2, floor = 0.075
-        if (!a.root.visible || Math.hypot(a.root.position.x - x, a.root.position.z - z) > 3.2 && age < 0.1 || still) { const f = still ? m.at : m.from ?? [m.at[0] - 0.5, m.at[1] + 0.12]; a.place(s.x + f[0], floor, s.z + f[1] - 0.2, m.face); a.root.visible = true }
+        if (!a.root.visible || entering || still) { const f = still ? m.at : m.from ?? [m.at[0] - 0.5, m.at[1] + 0.12]; a.place(s.x + f[0], floor, s.z + f[1] - 0.2, m.face); a.root.visible = true }
         a.root.position.y = floor
         const left = a.walkTo(x, z, m.face, m.speed ?? 0.95, step)
         a.play(left > 0.3 && m.do !== "carry" && !m.hold ? "idle" : m.do)
@@ -265,6 +265,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
         a.lookTo(near && (m.do === "listen" || m.do === "worry" || m.do === "shake") ? Math.atan2(near.at[0] - m.at[0], near.at[1] - m.at[1]) : null)
         if (m.hold) attach(a, m.hold, m.do === "read" || m.do === "count")
       }
+      entering = false
     } else {
       ADULTS.forEach((who, i) => {
         const plan = L.adults[i], a = actors[who]
@@ -453,7 +454,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   return {
     setLook(l: Look) { look = l; again() },
     setDay(d: number) { goal = d; again() },
-    setAct(a: Act, live: boolean) { act = a; living = live; const next = stageOf(a); if (next !== staged) { staged = next; stagedAt = clock } again() },
+    setAct(a: Act, live: boolean) { act = a; living = live; const next = stageOf(a); if (next !== staged) { entering = next?.place !== staged?.place; staged = next; // a new place: everyone comes in from their own side, nobody walks through anybody
+      stagedAt = clock } again() },
     onFrame(f: typeof onFrame) { onFrame = f; again() },
     info: () => ({ calls, triangles, tier, fps, density, act }),
     frame(step: number) { draw(step); onFrame(project, gloom) },
