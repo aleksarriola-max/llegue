@@ -1,11 +1,13 @@
 import * as THREE from "three"
 import type { Link } from "../engine/chain"
+import { knock, thud } from "./sound"
 
-/** The row of doors as the page asks for it. `go` lets the pushed one fall. */
-export type Row = { links: Link[]; spare: number; push: string; go: boolean }
-type Door = { id: string; at: number; to: number; root: THREE.Group; hinge: THREE.Group; angle: number; speed: number; falling: boolean; landed: boolean; shown: number }
+/** The row of doors as the page asks for it. `go` lets the pushed one fall. In a `parade` they all face the visitor, waiting. */
+export type Row = { links: Link[]; spare: number; push: string; go: boolean; parade?: boolean }
+type Door = { id: string; at: number; to: number; root: THREE.Group; hinge: THREE.Group; angle: number; speed: number; falling: boolean; landed: boolean; shown: number; facing: number }
 
 const TALL = 1.92, DEEP = 0.3, FLAT = Math.PI / 2
+const PARADE = { turn: -0.3, step: 2.5 }
 const HOME = { x: -7.1, z: 5.3 }, NEXT = 1.5, FAR = 2.65 // a door reaches 2.2: closer than that and it takes the next one down
 export const KIND: Record<string, string> = { address: "address", permit: "permit", road: "license", convert: "license", job: "job", pay: "pay", home: "home" }
 
@@ -40,10 +42,10 @@ export function createRow(scene: THREE.Scene, parts: Map<string, THREE.Object3D>
   for (const [id, kind] of Object.entries(KIND)) {
     if (id === "convert") continue
     const model = parts.get("row_" + kind)!, root = new THREE.Group(), hinge = new THREE.Group()
-    model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = materials[(o.name.match(/_(paint|satin|snowprop)/) ?? o.parent!.name.match(/_(paint|satin|snowprop)/))![1]!.replace("paint", "matte")]!; m.castShadow = m.receiveShadow = true } })
+    model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = materials[(o.name.match(/_(paint|satin|snowprop)/) ?? o.parent!.name.match(/_(paint|satin|snowprop)/))![1]!.replace("paint", "matte")]!; m.receiveShadow = true; m.castShadow = !/satin|snowprop/.test(o.name + o.parent!.name) } })
     hinge.position.z = -DEEP / 2; model.position.z = DEEP / 2
     hinge.add(model); root.add(hinge); all.add(root)
-    doors.set(id, { id, at: 9, to: 9, root, hinge, angle: 0, speed: 0, falling: false, landed: false, shown: 0 })
+    doors.set(id, { id, at: 9, to: 9, root, hinge, angle: 0, speed: 0, falling: false, landed: false, shown: 0, facing: 0 })
   }
   const puffs = Array.from({ length: 42 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; scene.add(s); return { s, age: 9, life: 1, v: new THREE.Vector3(), size: 0.4 } })
   let nextPuff = 0, row: Row | null = null, order: Door[] = [], started = false, quiet = 0, told = false, shake = 0, wait = 0
@@ -75,18 +77,20 @@ export function createRow(scene: THREE.Scene, parts: Map<string, THREE.Object3D>
       if (d.angle >= max) {
         const hit = d.speed
         d.angle = max
-        if (next && !next.falling && max < FLAT) { topple(next, Math.max(0.75, hit * 0.5)); shake = Math.max(shake, 0.4); d.speed = hit * 0.3 }
-        else if (max >= FLAT) { if (!d.landed) { puff(d, clampPower(hit), spring); shake = 1; d.landed = true } d.speed = hit > 0.7 ? -hit * 0.16 : 0 }
-        else { if (!d.landed && next && next.landed) { puff(d, 0.45, spring); d.landed = true } d.speed = Math.min(hit, next ? Math.max(0, next.speed) : 0) }
+        if (next && !next.falling && max < FLAT) { topple(next, Math.max(0.75, hit * 0.5)); knock((i + 1) / order.length); shake = Math.max(shake, 0.4); d.speed = hit * 0.3 }
+        else if (max >= FLAT) { if (!d.landed) { puff(d, clampPower(hit), spring); thud(clampPower(hit), d.id === "home"); shake = 1; d.landed = true } d.speed = hit > 0.7 ? -hit * 0.16 : 0 }
+        else { if (!d.landed && next && next.landed) { puff(d, 0.45, spring); thud(0.35, false); d.landed = true } d.speed = Math.min(hit, next ? Math.max(0, next.speed) : 0) }
       }
     }
   }
   const clampPower = (v: number) => Math.max(0.5, Math.min(1.3, v / 2.6))
-  const place = () => { for (const d of doors.values()) { const c = onRow(d.at); d.root.position.set(c.x, 0.03, c.z); d.root.rotation.y = c.turn; d.hinge.rotation.x = -d.angle; d.root.scale.setScalar(Math.max(0.001, d.shown)); d.root.visible = d.shown > 0.01 } }
+  const place = () => { for (const d of doors.values()) { const c = onRow(d.at); d.root.position.set(c.x, 0.03, c.z); d.root.rotation.y = c.turn * (1 - d.facing) + PARADE.turn * d.facing; d.hinge.rotation.x = -d.angle; d.root.scale.setScalar(Math.max(0.001, d.shown * (1 + 0.28 * d.facing))); d.root.visible = d.shown > 0.01 } }
 
   return {
     live, focus,
-    get active() { return !!row },
+    /** On stage. In a parade they are only part of the street. */
+    get active() { return !!row && !row.parade },
+    get here() { return !!row },
     get order() { return order },
     get shake() { return shake },
     /** 0 while they stand, 1 when nothing moves any more. */
@@ -97,7 +101,7 @@ export function createRow(scene: THREE.Scene, parts: Map<string, THREE.Object3D>
       row = next
       if (!next) { order = []; started = false; return }
       const where = layout(next)
-      order = next.links.map((x) => { const d = doors.get(x.id === "convert" ? "road" : x.id)!; d.to = where.get(x.id)!; if (fresh) { d.at = d.to; d.angle = d.speed = 0; d.falling = d.landed = false; d.shown = 0 } return d })
+      order = next.links.map((x, i) => { const d = doors.get(x.id === "convert" ? "road" : x.id)!; d.to = next.parade ? (next.links.length - 1 - i) * PARADE.step : where.get(x.id)!; if (fresh) { d.at = d.to; d.angle = d.speed = 0; d.falling = d.landed = false; d.shown = 0; d.facing = next.parade ? 1 : 0 } return d })
       if (!next.go) { started = told = false; quiet = 0; wait = 0; for (const d of order) { d.falling = d.landed = false; d.speed = 0 } }
     },
     update(step: number, still: boolean, spring: number) {
@@ -105,9 +109,10 @@ export function createRow(scene: THREE.Scene, parts: Map<string, THREE.Object3D>
       for (const d of doors.values()) { const on = order.includes(d); d.shown += ((on ? 1 : 0) - d.shown) * (still ? 1 : Math.min(1, step * (on ? 5 : 9))); if (!on && d.shown < 0.02) { d.angle = 0; d.falling = false } }
       if (row) {
         const k = still ? 1 : 1 - Math.exp(-step * 5)
+        for (const d of order) d.facing += ((row.parade ? 1 : 0) - d.facing) * (row.go ? 1 - Math.exp(-step * 12) : k)
         if (!row.go) for (const d of order) { d.angle += (0 - d.angle) * (still ? 1 : 1 - Math.exp(-step * 6)); d.at += (d.to - d.at) * k }
         else {
-          if (!started) { for (const d of order) { d.at += (d.to - d.at) * (still ? 1 : 1 - Math.exp(-step * 12)); d.angle *= still ? 0 : Math.exp(-step * 9) } wait += step; if (still || (wait > 0.35 && order.every((d) => Math.abs(d.at - d.to) < 0.02 && d.angle < 0.02))) { started = true; for (const d of order) { d.at = d.to; d.angle = 0 } topple(order[row.links.findIndex((x) => x.id === row!.push)]!, 0.5) } }
+          if (!started) { for (const d of order) { d.at += (d.to - d.at) * (still ? 1 : 1 - Math.exp(-step * 12)); d.angle *= still ? 0 : Math.exp(-step * 9) } wait += step; if (still || (wait > 0.35 && order.every((d) => Math.abs(d.at - d.to) < 0.02 && d.angle < 0.02 && d.facing < 0.02))) { started = true; for (const d of order) { d.at = d.to; d.angle = 0 } topple(order[row.links.findIndex((x) => x.id === row!.push)]!, 0.5) } }
           if (started) {
             for (let left = still ? 12 : step; left > 0; left -= 1 / 240) physics(Math.min(left, 1 / 240), spring)
             const moving = order.some((d) => d.falling && !(d.angle > 1.2 && Math.abs(d.speed) < 0.12))

@@ -16,6 +16,7 @@ import { Timeline } from "./Timeline"
 import type { Act } from "../town/scene"
 import { Row, type RowState } from "./Row"
 import { Town } from "./Town"
+import { safe, wake } from "../town/sound"
 
 type Props = { profile: Profile; mine: boolean; letters: Letter[]; lang: Lang; onProfile: (p: Profile) => void; onForget: () => void; open: TaskId | null; setOpen: (id: TaskId | null) => void }
 
@@ -100,10 +101,11 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
     setEdits((e) => ({ takes: e.takes })); setByBus(next.bus); setRow({ ...next, go: false, done: false })
   }
   const letGo = (bus: boolean, push: Push) => {
+    wake()
     const start = simulate(bus ? { ...asked, drives: false } : asked, strategy, { takes: edits.takes }).tasks.find((x) => x.id === push.id)?.start ?? 0
     setEdits((e) => ({ takes: e.takes, notBefore: { [push.id]: start + push.days } })); setByBus(bus); setRow({ bus, push, go: true, done: false })
   }
-  const openRow = () => { stand({ bus: byBus && line.length > 1, push: { id: line.find((x) => x === "permit" || x === "convert") ?? "job", days: 7 }, go: false, done: false }); document.querySelector(".town")?.scrollIntoView({ block: "start" }) }
+  const openRow = () => { wake(); stand({ bus: byBus && line.length > 1, push: { id: line.find((x) => x === "permit" || x === "convert") ?? "job", days: 7 }, go: false, done: false }); document.querySelector(".town")?.scrollIntoView({ block: "start" }) }
   /** The date runs along with the doors: each one falls on its own day. */
   const fell = (id: string) => {
     const x = links?.links.find((k) => k.id === id)
@@ -115,6 +117,8 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
     timer.current = window.setInterval(() => setCursor((c) => { if (c >= to) { clearInterval(timer.current); return c } return c + 1 }), 28)
   }
   const act = useMemo<Act>(() => row && links ? { row: { links: links.links, spare: links.spare, push: row.push.id, go: row.go } } : !story ? null : story.over ? { end: now.doors.some((d) => d.state === "missed" && d.day <= HORIZON) ? 1 : 0 } : story.event ? { event: story.event.id, pick: null } : story.just ? { event: story.just.event.id, pick: story.just.pick } : null, [story, now, links, row?.go])
+  /** Before anybody plays, the family's doors already stand in the street, facing you. */
+  const street = useMemo(() => (line.length ? { links: chain(asked, false, strategy, edits.takes, { id: line[0]!, days: 1 }).links.map((x) => ({ ...x, falls: false })), spare: 0, push: "", go: false, parade: true } : null), [asked, line, strategy, edits.takes])
   const save = () => {
     const url = URL.createObjectURL(new Blob([calendar(profile, now, letters, lang)], { type: "text/calendar" }))
     Object.assign(document.createElement("a"), { href: url, download: "llegue.ics" }).click()
@@ -123,12 +127,12 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
 
   return (
     <>
-      <Town living={!!story || !!row} profile={profile} result={now} day={cursor} act={act} date={day} onDoor={(id) => row && !row.go && letGo(row.bus, { ...row.push, id: id as TaskId })} onFall={fell} onQuiet={() => { setRow((r) => r && { ...r, done: true }); if (!links?.rent) runTo(HORIZON) }} lang={lang} onOpen={setOpen}>
+      <Town living={!!story || !!row} profile={profile} result={now} day={cursor} act={act} street={street} date={day} onDoor={(id) => row && !row.go && letGo(row.bus, { ...row.push, id: id as TaskId })} onFall={fell} onQuiet={() => { setRow((r) => r && { ...r, done: true }); if (!links?.rent) { safe(); runTo(HORIZON) } }} lang={lang} onOpen={setOpen}>
       <div className="intro">
-        <h1>{es ? <>Nadie te explica el país. <em>LLEGUÉ te lo simula.</em></> : <>Nobody explains the country to you. <em>LLEGUÉ simulates it.</em></>}</h1>
-        <p>{mine ? (es ? "Estos son tus primeros 90 días. Vívelos con sorpresas, o mueve un trámite abajo y mira qué pasa." : "These are your first 90 days. Live them with surprises, or move a step below and see what happens.")
-          : es ? "Una familia inventada llega a Massachusetts el 4 de enero, con dos niños y $8,800. Decide por ellos." : "An invented family arrives in Massachusetts on January 4 with two kids and $8,800. Decide for them."}</p>
-        {!story && !row && <div className="row"><button className="main live" onClick={begin}>{es ? "Vive los 90 días" : "Live the 90 days"}</button>{line.length > 0 && <button className="topple" onClick={openRow}>{es ? "¿Y si algo se atrasa?" : "What if something runs late?"}</button>}</div>}
+        <h1>{es ? <>Un trámite tarde te puede <em>costar la renta.</em></> : <>One late errand <em>can cost you the rent.</em></>}</h1>
+        <p>{mine ? (es ? "Estos son tus primeros 90 días. Cada puerta es un trámite: atrasa uno y mira qué cae." : "These are your first 90 days. Every door is an errand: make one late and see what falls.")
+          : es ? "LLEGUÉ simula los primeros 90 días de una familia que llega a Massachusetts. Cada puerta es un trámite: atrasa uno y mira qué cae." : "LLEGUÉ simulates a family's first 90 days in Massachusetts. Every door is an errand: make one late and see what falls."}</p>
+        {!story && !row && <div className="row">{line.length > 0 && <button className="main topple" onClick={openRow}>{es ? "Atrasa un trámite" : "Make one errand late"}</button>}<button className={"live" + (line.length ? "" : " main")} onClick={begin}>{es ? "Vive los 90 días" : "Live the 90 days"}</button></div>}
       </div>
       {row && links && <Row {...{ state: row, chain: links, ...odds, canBus: canBus && line.length > 1, lang, day }} onDays={(days) => setRow({ ...row, push: { ...row.push, days } })} onPush={() => letGo(row.bus, row.push)}
         onBus={(bus) => { stand({ ...row, bus }); soon.current = window.setTimeout(() => bus && letGo(bus, row.push), calm ? 0 : 2600) }} onUp={() => stand(row)} onClose={reset} />}

@@ -21,7 +21,7 @@ try {
   await page.evaluate(() => { window.filming = true; window.llegueFilm.pause(true) })
   const press = (t) => page.evaluate((t) => [...document.querySelectorAll(".town button")].find((b) => b.textContent.includes(t)).click(), t), late = (n) => page.evaluate((n) => { const i = document.querySelector(".rowbox input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, n); i.dispatchEvent(new Event("input", { bubbles: true })) }, n)
   const roll = async (secs, each) => { for (let i = 0; i < secs * FPS; i++) { await each?.(i); await page.evaluate((dt) => { window.tickClock(dt * 1000); window.llegueFilm.frame(dt) }, 1 / FPS); const shot = await page.screenshot({ type: "jpeg", quality: 92 }); if (!ff.stdin.write(shot)) await new Promise((r) => ff.stdin.once("drain", r)) } }
-  await page.evaluate(() => window.llegueFilm.advance(1)); await press("se atrasa"); await sleep(200); await late(1); await sleep(100); await page.evaluate(() => window.llegueFilm.advance(5))
+  await page.evaluate(() => window.llegueFilm.advance(1)); await press("Atrasa un"); await sleep(200); await late(1); await sleep(100); await page.evaluate(() => window.llegueFilm.advance(5))
   await roll(2.6, (i) => i >= 16 && i % 5 === 0 && i <= 36 && late(2 + (i - 16) / 5)); await roll(0.5)
   await late(6); await roll(0.8); await press("Dejarla caer"); await roll(8.5)
   await press("sin manejar"); await roll(9.5)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { RULES, type TaskId } from "../engine/rules"
 import { HORIZON, type Profile, type Result } from "../engine/sim"
 import { t, type Lang, type Text } from "../i18n"
+import { isMuted, setMuted, wake } from "../town/sound"
 import { stops, WHERE, type Place } from "../town/map"
 import { STAGE } from "../town/stage"
 import type { Act, Look, TownScene } from "../town/scene"
@@ -13,7 +14,7 @@ const NAMES: Record<Place, Text> = {
   legal: { es: "Ayuda legal", en: "Legal help" }, rmv: { es: "Licencia (RMV)", en: "License (RMV)" }, work: { es: "Trabajo", en: "Work" },
 }
 
-function lookOf(p: Profile, r: Result): Look {
+function lookOf(p: Profile, r: Result, doors: Look["doors"]): Look {
   const open: Look["open"] = { home: 0 }, shut: Look["shut"] = {}
   for (const x of r.tasks) {
     const place = WHERE[x.id], day = x.id === "job" ? x.finish : x.start
@@ -28,18 +29,19 @@ function lookOf(p: Profile, r: Result): Look {
   return {
     arrival: p.arrival, adults: (p.adults === 2 ? [0, 1] as const : [0] as const).map((w) => stops(r.tasks, w)),
     kids: Math.min(4, p.kids.length), schoolFrom: r.tasks.find((x) => x.id === "school")?.finish ?? null,
-    open, shut, broke: rent?.day ?? null, car: license?.finish ?? null,
+    doors, open, shut, broke: rent?.day ?? null, car: license?.finish ?? null,
   }
 }
 
-type Props = { living: boolean; profile: Profile; result: Result; day: number; act: Act; onDoor: (id: string) => void; onFall: (id: string) => void; onQuiet: () => void; date: (day: number) => string; lang: Lang; onOpen: (id: TaskId) => void; children: ReactNode }
+type Props = { living: boolean; profile: Profile; result: Result; day: number; act: Act; street: Look["doors"]; onDoor: (id: string) => void; onFall: (id: string) => void; onQuiet: () => void; date: (day: number) => string; lang: Lang; onOpen: (id: TaskId) => void; children: ReactNode }
 /** The family's town. It draws the simulation and decides nothing, so the page works the same without it. */
-export function Town({ living, profile, result, day, act, onDoor, onFall, onQuiet, date, lang, onOpen, children }: Props) {
+export function Town({ living, profile, result, day, act, street, onDoor, onFall, onQuiet, date, lang, onOpen, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null)
   const labels = useRef<Partial<Record<Place, HTMLButtonElement | null>>>({})
   const plates = useRef<(HTMLButtonElement | null)[]>([])
+  const [quiet, setQuiet] = useState(isMuted)
   const [scene, setScene] = useState<TownScene | null>(null)
-  const look = useMemo(() => lookOf(profile, result), [profile, result])
+  const look = useMemo(() => lookOf(profile, result, street), [profile, result, street])
   useEffect(() => {
     let made: TownScene | null = null, left = false
     import("../town/scene").then(async ({ createScene, loadTown }) => {
@@ -88,6 +90,7 @@ export function Town({ living, profile, result, day, act, onDoor, onFall, onQuie
             <b>{doorName(x.id, lang)}</b>{x.aside ? <span>{lang === "es" ? "puede esperar" : "can wait"}</span> : x.day !== null && x.id !== "home" ? <span>{date(x.day)}</span> : null}</button>
         ))}
       </div>}
+      <button className="mute" aria-pressed={quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet); wake() }} aria-label={lang === "es" ? "Silenciar" : "Mute"}><svg viewBox="0 0 24 24" aria-hidden><path d="M4 9v6h4l5 4V5L8 9z" />{quiet ? <path className="l" d="M16.5 9.5l5 5m0-5l-5 5" /> : <path className="l" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />}</svg></button>
       {children}
     </div>
   )

@@ -32,7 +32,7 @@ try {
     await page.goto(base); await page.waitForSelector(".card"); await page.evaluate(() => document.fonts.ready); await page.waitForSelector(".town.ready", { timeout: 90000 }); await sleep(1000)
     await shot("1-plan"); await shot("1-full", true); await audit("plan")
     { // live the 90 days, always taking the second answer, then the first
-      const drawn = await page.evaluate(() => window.llegueTown().calls); check(`the town draws in ${drawn} calls`, drawn > 10 && drawn < 110)
+      const drawn = await page.evaluate(() => window.llegueTown().calls); check(`the town draws in ${drawn} calls`, drawn > 10 && drawn < 120)
       for (const pick of [2, 1]) {
         await page.evaluate((again) => document.querySelector(again ? ".ending .main" : ".live").click(), pick === 1)
         const seen = []

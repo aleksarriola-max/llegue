@@ -15,7 +15,7 @@ try {
   let n = 0
   const go = async (secs, name) => { await page.evaluate((s) => window.llegueFilm.advance(s), secs); await sleep(1200); await page.evaluate(() => window.llegueFilm.advance(0.05)); await page.screenshot({ path: `${out}/${kind}-${++n}-${name}.png` }) }
   const press = (text) => page.evaluate((t) => [...document.querySelectorAll(".town button")].find((b) => b.textContent.includes(t)).click(), text)
-  await press("se atrasa"); await sleep(200); await go(5, "stand")
+  await go(4, "first"); await press("Atrasa un"); await sleep(200); await go(5, "stand")
   await press("Dejarla caer"); await sleep(100)
   for (const s of [1.6, 0.9, 0.9, 0.9]) await go(s, "fall")
   await go(6, "lost"); await page.waitForSelector(".odds"); await page.evaluate(() => window.llegueFilm.advance(3)); await go(0.1, "end"); console.log(await page.$eval(".rowbox", (e) => e.innerText.replace(/\n+/g, " | ")))

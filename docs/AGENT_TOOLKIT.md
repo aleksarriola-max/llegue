@@ -13,7 +13,8 @@ The `aws-amplify` skill (version 3) was read from the official [agent-toolkit-fo
 
 ## Still to do
 
-- [ ] Install the skill with the AWS CLI: `aws agent-toolkit add-skill --skill-name aws-amplify`, and keep a screenshot
+- [x] The skill is installed in this repository, in [`.agents/skills/aws-amplify`](../.agents/skills/aws-amplify), and pinned in [`skills-lock.json`](../skills-lock.json): `npx skills add aws/agent-toolkit-for-aws --skill aws-amplify`, on December 23, 2026
+- [ ] Install it with the AWS CLI too, on the computer that deploys, and keep a screenshot: `aws agent-toolkit add-skill --skill-name aws-amplify`
 - [ ] First deploy: date, time taken and URL
 - [ ] What went wrong, in one line each
 - [ ] Cost shown on the Amplify usage page

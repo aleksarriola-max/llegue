@@ -1,22 +1,36 @@
 # LLEGUÉ
 
-**Your first 90 days in the United States, before you live them.** Live them with their surprises, or move one errand and watch what happens to your job, your pay and your rent.
+**One late errand can cost a new family their rent. LLEGUÉ lets you see which one, before it happens.**
+
+It simulates a family's first 90 days in Massachusetts. Every errand is a door in the street, and each door holds up the next.
 
 ![Two pictures of the same street, one day apart. With the permit 5 days late, four doors lie on the road and the family's red front door still stands: they cheer. With 6 days, that door is down too, and they stand beside their suitcases.](docs/doors.png)
 
-![A snowy street in 3D with nine detailed buildings: a triple-decker house, a market, a legal aid office, the registry, a bakery, a school, a health center, a bank and a Social Security office. The family stands by their porch. A button says live the 90 days.](docs/town.png)
+![The first screen. A snowy town in 3D with nine detailed buildings and, in the street in front, six doors of different colors. The headline says one late errand can cost you the rent.](docs/town.png)
 
 ![A family's 90 days. The license was moved three weeks. The job and the first pay slide with it, and the door for the April 1 rent is shut and red: $785 short.](docs/drag.png)
 
 Built for [Amplify Your Ideas](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas), Social Good. In Spanish and English.
 
-## Try it in one minute
+## For judges: five minutes
 
-1. Press **What if something runs late?** Every errand is a door in the street, and the last one is the family's home. Set the permit to **5 days** late and let it fall: the home stands. Set it to **6**: the April 1 rent is **$785 short** and the home goes down.
-2. Press *And with a job without driving?* The same door falls, and touches nothing.
-3. Press **Live the 90 days**. Five things go wrong, one at a time, and you decide for the family. At the end you see where your path ranks among every way it could have gone.
-4. Below the town, drag any step to another day, or press *do nothing* and watch the deadlines close.
-5. Open **Letters** and pick one. It gives you the date, and the sentence it came from.
+There's no account, no key and nothing to install. All of it runs in the browser.
+
+1. **30 seconds.** Press **Make one errand late**. Set the permit to **5 days** and let it fall. Four doors go down and the red one, the family's home, still stands.
+2. **30 seconds.** Stand them up, set **6 days**, let it fall. The April 1 rent is **$785 short** and the home goes down. One day made the difference.
+3. **30 seconds.** Press *And with a job without driving?* The same door falls and touches nothing.
+4. **2 minutes.** Press **Live the 90 days**. Up to five things go wrong and you decide for the family. Each one comes with a fact and its official source.
+5. **1 minute.** Open **Letters** and pick one: it gives the date, and the sentence it came from.
+6. **Check us.** `npm ci && npm test && npm run eval` runs the rules, the doors, 20 families and 50 letters again.
+
+| What you're scoring | Where to look |
+| --- | --- |
+| Technical innovation and originality | A dependency simulator you can knock over. The gap before the last door is the family's real margin, in days |
+| Craft and execution | Everything in the town was modelled from code, doors included. It works with a keyboard, with no signal and without 3D |
+| Usefulness and impact | The answer isn't "hurry": all three plans made it in 15 of 200 futures. A job that needs no driving made it in 200 |
+| Creativity and storytelling | You're the one who lets the door go |
+
+**What it doesn't do yet:** no newly arrived family has used it, and no lawyer has read the rules.
 
 ## Why
 
@@ -73,13 +87,13 @@ flowchart LR
   P --> C[Phone calendar]
 ```
 
-The town is modelled in Blender by code ([`blender/`](blender)): nine buildings brick by brick, twelve people with a skeleton and a face, cars, trees and snow. Hidden triangles are dropped and the light in the corners is baked in, so the town is one 3.5 MB file. [Three.js](https://threejs.org) draws it in under 100 calls, with a camera that moves to each scene, shallow focus and people who talk, worry and celebrate. A slow phone drops the effects first. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid.
+The town is modelled in Blender by code ([`blender/`](blender)): nine buildings brick by brick, twelve people with a skeleton and a face, cars, trees and snow. Hidden triangles are dropped and the light in the corners is baked in, so the town is one 3.5 MB file. [Three.js](https://threejs.org) draws it in under 120 calls, with a camera that moves to each scene, shallow focus and people who talk, worry and celebrate. A slow phone drops the effects first. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid.
 
-**The doors.** The simulator decides which ones fall ([`src/engine/chain.ts`](src/engine/chain.ts)): a door falls only if its day really moves, and the home only if a rent can't be paid. The gap before the home is the family's margin, in days. Then they fall as real doors would ([`src/town/row.ts`](src/town/row.ts)): each one leans on the next, wherever that one is by then. Tests check that the picture and the simulator agree for every errand and every delay up to six weeks.
+**The doors.** The simulator decides which ones fall ([`src/engine/chain.ts`](src/engine/chain.ts)): a door falls only if its day really moves, and the home only if a rent can't be paid. The gap before the home is the family's margin, in days. Then they fall as real doors would, with their weight and their sound ([`src/town/row.ts`](src/town/row.ts)): each one leans on the next, wherever that one is by then. Tests check that the picture and the simulator agree for every errand and every delay up to six weeks.
 
 Without 3D, everything else still works.
 
-React and TypeScript, set up for **AWS Amplify Gen 3**, following the `aws-amplify` skill ([how we used it](docs/AGENT_TOOLKIT.md)). It isn't deployed yet. There's no server and no database, and after the first visit it opens without a signal. Letters are read by [Tesseract](https://github.com/naptha/tesseract.js) inside the browser. No language model is involved: plain code decides, so the same answers always give the same plan.
+React and TypeScript, set up for **AWS Amplify Gen 3**, following the `aws-amplify` skill, installed in this repository and pinned in [`skills-lock.json`](skills-lock.json) ([how we used it](docs/AGENT_TOOLKIT.md)). It isn't deployed yet. There's no server and no database, and after the first visit it opens without a signal. Letters are read by [Tesseract](https://github.com/naptha/tesseract.js) inside the browser. No language model is involved: plain code decides, so the same answers always give the same plan.
 
 The browser's own speech service may send audio to its maker. The screen says so, and you can always type.
 

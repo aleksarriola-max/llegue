@@ -15,6 +15,7 @@ export type Look = {
   arrival: string
   adults: Stop[][]
   kids: number
+  doors: Row | null // what stands in the street while nobody plays
   schoolFrom: number | null
   /** Doors that open, and doors that shut for good, with the day it happens. */
   open: Partial<Record<Place, number>>
@@ -247,6 +248,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(toSun, 28); sun.target.updateMatrixWorld()
   }
   const stageOf = (a: Act): Staged | null => (!a ? null : "row" in a ? ROW[!row.over ? 0 : a.row.links.at(-1)!.falls ? 2 : 1] : "end" in a ? ENDING[a.end] : a.pick === null ? STAGE[a.event].ask : STAGE[a.event].after[a.pick])
+  const lineUp = () => row.set(act && "row" in act ? act.row : !act && !living && look?.doors ? look.doors : null)
   const restage = () => {
     const next = stageOf(act)
     if (next === staged) return
@@ -334,7 +336,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       const z = c.road ? -2.55 : 5.32
       const ahead = cars.some((o) => o !== c && o.road === c.road && o.o.visible && (o.x - c.x) * c.way > 0 && (o.x - c.x) * c.way < 2.6)
       c.now += ((ahead ? 0.5 : c.speed) - c.now) * Math.min(1, step * 2)
-      const front = !c.road && !!staged && SPOT[staged.place].row === "front" // the street clears for the scene
+      const front = !c.road && (row.here || (!!staged && SPOT[staged.place].row === "front")) // the street clears for the scene
       if (!still) c.x += c.way * c.now * step
       if (Math.abs(c.x) > 13.6) c.x = -c.way * 13.4 // drives around the block
       c.o.visible = i === 0 ? drives : true
@@ -381,7 +383,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       if (living) aimTo.lerp(p4.set(who.x, 0.8, who.z), tall ? 0.55 : 0.34)
       eyeTo.set(Math.sin(a) * Math.cos(lift), Math.sin(lift), Math.cos(a) * Math.cos(lift)).multiplyScalar(fit * near).add(aimTo)
       if (!tall && !living) ox = -0.045
-      wantFov = 24; blur = living ? 0.3 : 0.42
+      wantFov = 24; blur = living ? 0.3 : row.here ? 0.1 : 0.42
     }
     if (row.active) { // beside the row, then along with whatever is falling
       const a = (tall ? 1.0 : 0.74) + (still ? 0 : Math.sin(clock * 0.13) * 0.03 + pointer.x * 0.04), end = row.over, run = row.running && !end, last = row.order[0] ? row.order[0].at : 8
@@ -479,9 +481,9 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   if (!still) { addEventListener("pointermove", move, { passive: true }); frame = requestAnimationFrame(tick) }
 
   return {
-    setLook(l: Look) { look = l; again() },
+    setLook(l: Look) { look = l; lineUp(); again() },
     setDay(d: number) { goal = d; again() },
-    setAct(a: Act, live: boolean) { if (a) visible = true; act = a; living = live; row.set(a && "row" in a ? a.row : null); restage(); again() },
+    setAct(a: Act, live: boolean) { if (a) visible = true; act = a; living = live; lineUp(); restage(); again() },
     onFrame(f: typeof onFrame) { onFrame = f; again() },
     /** Tells the page which door starts to fall, and when the last one is still. */
     onRow(fall: (id: string) => void, quiet: () => void) { row.live.onFall = fall; row.live.onQuiet = quiet },
