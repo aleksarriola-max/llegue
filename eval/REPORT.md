@@ -1,6 +1,6 @@
 # What we measured
 
-Made by `npm run eval`. Sources read on 2026-12-23. Every family and letter here is invented, and the same team wrote the tests and the program. No newcomer has tried LLEGUÉ yet.
+Made by `npm run eval`. Sources looked up on 2026-12-23, from search extracts. Every family and letter here is invented, and the same team wrote the tests and the program. No newcomer has tried LLEGUÉ yet.
 
 | What | Result |
 | --- | --- |
