@@ -5,3 +5,4 @@ public/ocr
 .secrets
 .env*
 *.log
+shots

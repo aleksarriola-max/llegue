@@ -1,0 +1,6 @@
+{
+  // AWS Amplify Gen 3. One page app, no server and no database: nothing a family types leaves their phone.
+  "name": "llegue",
+  "deploy": { "install": "npm ci", "build": "npm run build", "output_directory": "dist" },
+  "spa_fallback": "/index.html"
+}

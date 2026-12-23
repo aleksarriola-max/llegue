@@ -144,7 +144,7 @@ export const RULES: Record<TaskId, Rule> = {
   },
   job: {
     area: "work",
-    title: { es: "Empieza a trabajar", en: "Start working" },
+    title: { es: "Buscar trabajo y empezar", en: "Find a job and start" },
     why: { es: "Aquí empieza a entrar dinero. Tú dijiste si necesitas manejar para llegar.", en: "This is when money starts coming in. You told us if you need to drive to get there." },
     bring: [{ es: "Papel que te permite trabajar", en: "Document that lets you work" }],
     sources: ["i9"],
