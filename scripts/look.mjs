@@ -17,7 +17,7 @@ try {
   for (const [name, w, h] of [["desk", 1366, 900], ["phone", 390, 844]]) {
     const page = await browser.newPage()
     page.on("pageerror", (e) => check("page error: " + e.message, false))
-    page.on("console", (m) => m.type() === "error" && !(offline && /favicon|sw\.js/.test(m.location().url ?? "")) && check("console: " + m.text() + " " + m.location().url, false))
+    page.on("console", (m) => m.type() === "error" && !(offline && /(favicon\.svg|sw\.js|:4199\/)$/.test(m.location().url ?? "")) && check("console: " + m.text() + " " + m.location().url, false))
     await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, hasTouch: name === "phone", isMobile: name === "phone" })
     await page.evaluateOnNewDocument(() => { if (!localStorage.getItem("llegue-lang")) localStorage.setItem("llegue-lang", "es") })
     const shot = (n, fullPage = false) => page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage })
