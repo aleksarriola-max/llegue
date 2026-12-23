@@ -4,11 +4,12 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import type { EventId } from "../engine/story"
 import { CAST, createActor, type Actor, type Who } from "./actors"
 import plants from "./assets/plants.json"
+import doorsUrl from "./assets/doors.glb?url"
 import townUrl from "./assets/town.glb?url"
-import { createLanterns, type Fate } from "./lanterns"
 import { SPOT, warmth, whereIs, type Place, type Stop } from "./map"
 import { createPost } from "./post"
-import { ENDING, RELEASE, STAGE, type Scene as Staged } from "./stage"
+import { createRow, type Row } from "./row"
+import { ENDING, ROW, STAGE, type Scene as Staged } from "./stage"
 
 export type Look = {
   arrival: string
@@ -21,11 +22,12 @@ export type Look = {
   broke: number | null // the day the rent can't be paid
   car: number | null // the day the license arrives
 }
-/** What the story is showing: a surprise, what an answer turned into, or the ending. */
-export type Act = { event: EventId; pick: 0 | 1 | null } | { end: 0 | 1 } | { futures: Fate[]; near: number | null } | null
-export const FILES = [townUrl]
+/** What the story is showing: a surprise, what an answer turned into, the ending, or the row of doors. */
+export type Act = { event: EventId; pick: 0 | 1 | null } | { end: 0 | 1 } | { row: Row } | null
+export const FILES = [townUrl, doorsUrl]
 
 const C = (hex: string) => new THREE.Color(hex)
+const HOMEWARD = { x: -7.1, z: 5.3 }
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const NOISE = `
   float h31(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -33,7 +35,8 @@ const NOISE = `
 let ticket: Promise<[Map<string, THREE.Object3D>]> | null = null
 
 export async function loadTown(progress: (part: number) => void) {
-  ticket ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(townUrl, (e) => progress(clamp(e.loaded / (e.total || 3.3e6)))).then((g) => [new Map([...g.scene.children].map((o) => [o.name, o]))])
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  ticket ??= Promise.all([loader.loadAsync(townUrl, (e) => progress(clamp(e.loaded / (e.total || 3.3e6)))), loader.loadAsync(doorsUrl)]).then((g) => [new Map(g.flatMap((x) => [...x.scene.children]).map((o) => [o.name, o]))])
   ticket.catch(() => { ticket = null })
   return (await ticket)[0]
 }
@@ -58,7 +61,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   const post = createPost(gl)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(26, 2, 1, 120)
-  const shared = { time: { value: 0 }, warm: { value: 0 }, wet: { value: 0 }, wind: { value: 1 } }
+  const shared = { time: { value: 0 }, warm: { value: 0 }, wet: { value: 0 }, wind: { value: 1 }, clear: { value: 0 } }
 
   // sky: a gradient dome that also lights everything
   const skyColors = { top: { value: C("#6fa6d8") }, low: { value: C("#dfeaf2") }, floor: { value: C("#c9d6e2") }, glow: { value: C("#ffe3b8") }, sunDir: { value: new THREE.Vector3() } }
@@ -86,7 +89,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   scene.add(sun, sun.target)
 
   /** Vertex colours carry the paint, their alpha carries the light baked in Blender. */
-  type Extra = { vertex?: string; vertexHead?: string; color?: string; head?: string }
+  type Extra = { hides?: string; vertex?: string; vertexHead?: string; color?: string; head?: string }
   const paint = (o: THREE.MeshStandardMaterialParameters, x: Extra = {}) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, ...o })
     m.onBeforeCompile = (s) => {
@@ -94,8 +97,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vAt; uniform float time, warm, wet, wind;\n${x.vertexHead ?? ""}`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>\n${x.vertex ?? ""}`)
         .replace("#include <project_vertex>", "#include <project_vertex>\nvec4 wp = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nwp = instanceMatrix * wp;\n#endif\nvAt = (modelMatrix * wp).xyz;")
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vAt; uniform float time, warm, wet, wind;\n${NOISE}\n${x.head ?? ""}`)
-        .replace("#include <color_fragment>", `#include <color_fragment>\nfloat baked = 1.;\n#ifdef USE_COLOR_ALPHA\nbaked = vColor.a; diffuseColor.a = opacity;\n#endif\n${x.color ?? ""}`)
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vAt; uniform float time, warm, wet, wind, clear;\n${NOISE}\n${x.head ?? ""}`)
+        .replace("#include <color_fragment>", `#include <color_fragment>\n${x.hides ? `if (clear > .01 && vAt.z > 6.42 && vAt.y > ${x.hides} && vAt.x > -10.6 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) < clear) discard;\n` : ""}float baked = 1.;\n#ifdef USE_COLOR_ALPHA\nbaked = vColor.a; diffuseColor.a = opacity;\n#endif\n${x.color ?? ""}`)
         .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= baked * (.45 + .55 * baked); reflectedLight.indirectSpecular *= baked; reflectedLight.directDiffuse *= mix(1., baked, .22);")
     }
     m.customProgramCacheKey = () => JSON.stringify(x)
@@ -117,11 +120,11 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     }` })
   const glow = windowOf(), glowHome = windowOf(), lamp = glowOf(1), lampSoft = glowOf(0.9)
   const materials: Record<string, THREE.Material> = {
-    matte: paint({}, { color: wear }), satin: paint({ roughness: 0.36, metalness: 0.55 }), green: paint({ roughness: 0.6 }),
+    matte: paint({}, { color: wear, hides: ".12" }), satin: paint({ roughness: 0.36, metalness: 0.55 }, { hides: ".12" }), green: paint({ roughness: 0.6 }, { hides: ".12" }),
     asphalt: paint({ roughness: 0.78 }, { color: "float g = vnoise(vAt * 46.) * .5 + vnoise(vAt * 9.) * .5; diffuseColor.rgb *= .78 + .44 * g; float puddle = smoothstep(.5, .62, vnoise(vAt * vec3(.8, 1., 1.6) + 4.)) * wet; diffuseColor.rgb *= 1. - .5 * puddle;" }),
     grass: paint({ roughness: 1 }, { color: "float g = vnoise(vAt * 5.) * .6 + vnoise(vAt * 26.) * .4; diffuseColor.rgb = mix(mix(vec3(.17, .125, .075), vec3(.27, .24, .13), g), diffuseColor.rgb * (.7 + .6 * g), smoothstep(.12, .75, warm + (g - .5) * .35));" }),
     paint: paint({ roughness: 0.22, metalness: 0.12 }), rubber: paint({ roughness: 0.7 }), window: paint({ roughness: 0.06, metalness: 0.4 }),
-    snow: paint({ roughness: 0.68 }, melt), snowprop: paint({ roughness: 0.8 }, { ...melt, color: "if (warm > .5) discard;\n" + "diffuseColor.rgb *= 1.02;" }),
+    snow: paint({ roughness: 0.68 }, { ...melt, hides: ".3" }), snowprop: paint({ roughness: 0.8 }, { ...melt, hides: ".12", color: "if (warm > .5) discard;\n" + "diffuseColor.rgb *= 1.02;" }),
     glass: new THREE.MeshStandardMaterial({ color: "#9fc4dd", roughness: 0.04, metalness: 0.75, transparent: true, opacity: 0.38, depthWrite: false }),
     glow, glowhome: glowHome, lamp, lampsoft: lampSoft, skin: paint({ roughness: 0.72 }), prop: paint({ roughness: 0.42 }),
   }
@@ -170,7 +173,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     clump.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)).setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)) }
   const buds = (plants.leaves as number[][]).filter((_, i) => i % pick === 0)
   const grown = `${sway} float when = fract(at0.x * 3.7 + at0.y * 5.3); transformed *= smoothstep(.22 + when * .3, .6 + when * .35, warm) * 1.12; transformed += vec3(gust * .014, sin(time * 2.3 + at0.z * 3.) * .006, gust * .008) * wind + normal * sin(time * 5. + position.x * 40. + at0.x * 9.) * .004 * wind;`
-  const crown = new THREE.InstancedMesh(clump, paint({ vertexColors: false, side: THREE.DoubleSide, roughness: 0.75 }, { vertex: grown + " transformed *= smoothstep(2.6, 4.6, distance((modelMatrix * at0).xyz, cameraPosition));", color: "diffuseColor.rgb *= .82 + .3 * vnoise(vAt * 9.);" }), buds.length)
+  const crown = new THREE.InstancedMesh(clump, paint({ vertexColors: false, side: THREE.DoubleSide, roughness: 0.75 }, { vertex: grown + " transformed *= smoothstep(2.6, 4.6, distance((modelMatrix * at0).xyz, cameraPosition));", color: "diffuseColor.rgb *= .82 + .3 * vnoise(vAt * 9.);", hides: ".12" }), buds.length)
   crown.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
   crown.customDepthMaterial.onBeforeCompile = (s) => { Object.assign(s.uniforms, shared); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float time, warm, wind;").replace("#include <begin_vertex>", `vec3 transformed = vec3(position); vec3 normal = vec3(0.);\n${grown}`) }
   buds.forEach(([x, y, z, s, kind], i) => { const r = (i * 0.618) % 1; crown.setMatrixAt(i, m4.compose(p4.set(x!, y!, z!), q4.setFromEuler(new THREE.Euler(r * 6, r * 17, r * 9)), s4.setScalar(s! * (1.02 + r * 0.45) * (pick === 2 ? 1.3 : 1)))); if (kind) col.setHSL(0.94 + r * 0.03, 0.72, 0.72 + r * 0.12); else col.setHSL(0.225 + r * 0.06, 0.58, 0.3 + r * 0.13); crown.setColorAt(i, col) })
@@ -215,12 +218,11 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   const chimneys = [[9.15, 3.35, 1.0, 1], [-10.2, 5.0, 1.2, 0.6], [-1.2, 3.6, 1.4, 0.45]] as const
   const smoke = chimneys.flatMap((c, k) => Array.from({ length: 6 }, (_, i) => { const s = new THREE.Sprite(smokeMat.clone()); scene.add(s); return { s, c, f: i / 6 + k * 0.03 } }))
 
-  const lanterns = createLanterns(scene, Math.min(8, gl.capabilities.getMaxAnisotropy()))
-  let flight: Fate[] | null = null, near: number | null = null, after = 0, moon = 0 // after: days the last lanterns keep falling
+  const row = createRow(scene, parts, materials, dot)
 
   // state
   let look: Look | null = null, day = 0, goal = 0, act: Act = null, living = false, entering = false, staged: Staged | null = null, stagedAt = 0, gone = false, frame = 0, clock = 0
-  let gloom = 0, lit = -1, warm = 0, size = { w: 2, h: 1 }, density = 1, slow = 0, frames = 0, wide = true, calls = 0, triangles = 0
+  let round = 0, gloom = 0, lit = -1, warm = 0, size = { w: 2, h: 1 }, density = 1, slow = 0, frames = 0, wide = true, calls = 0, triangles = 0
   const pointer = { x: 0, y: 0 }, eye = new THREE.Vector3(0, 14, 34), aim = new THREE.Vector3(), eyeTo = new THREE.Vector3(), aimTo = new THREE.Vector3(), offset = { x: 0, y: 0 }
   let turn = 0, fov = 26, first = true, walkersAt = 0
   const TALL = () => size.w / size.h < 1.05
@@ -228,17 +230,15 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   const mixInto = (to: THREE.Color, winter: string, spring: string, night: string) => to.set(winter).lerp(col.set(spring), warm).lerp(col.set(night), gloom)
   const light = () => { // colours of the season and of the hour
     mixInto(skyColors.top.value, "#3f86d0", "#2f93e0", "#22386f"); mixInto(skyColors.low.value, "#cfe3f5", "#c4e8f7", "#e0977c"); mixInto(skyColors.floor.value, "#9fc3e6", "#8fcbe8", "#46548c"); mixInto(skyColors.glow.value, "#ffe0b0", "#fff0c8", "#ff8a50")
-    if (moon > 0.001) { skyColors.top.value.lerp(col.set("#0b1744"), moon); skyColors.low.value.lerp(col.set("#3f549f"), moon); skyColors.floor.value.lerp(col.set("#18235a"), moon); skyColors.glow.value.lerp(col.set("#8fa4ff"), moon) }
     mixInto(sun.color, "#ffe3bd", "#ffedcf", "#ffb48c")
-    sun.color.lerp(col.set("#a9bcff"), moon)
-    sun.intensity = 4.3 - gloom * 2.5 - moon * 0.9
+    sun.intensity = 4.3 - gloom * 2.5
     scene.environmentIntensity = 0.95 + gloom * 0.75
-    toSun.set(-0.52 - gloom * 0.25, 0.74 - warm * -0.1 - gloom * 0.42, 0.55).normalize()
+    toSun.set(-0.52 - gloom * 0.25 + round * 1.12, 0.74 - warm * -0.1 - gloom * 0.42, 0.55 + round * 0.2).normalize() // the sun comes round to light the doors
     skyColors.sunDir.value.copy(toSun)
     glow.uniforms.on!.value = gloom; lamp.color.setScalar(0.9 + gloom * 4.2); lampSoft.color.setScalar(0.8 + gloom * 1.6)
-    const dark = !flight && (staged?.dusk || (look?.broke != null && day >= look.broke - 0.3))
+    const dark = staged?.dusk || (look?.broke != null && day >= look.broke - 0.3)
     glowHome.uniforms.on!.value = dark ? -gloom : gloom
-    const key = Math.round(warm * 6) * 10 + Math.round(gloom * 6) + Math.round(moon * 6) * 100
+    const key = Math.round(warm * 6) * 10 + Math.round(gloom * 6) + Math.round(round * 3) * 100
     if (key !== lit) { lit = key; relight() }
   }
   const shadowFor = (x: number, z: number, r: number) => {
@@ -246,7 +246,13 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     if (Math.abs(s.right - r) > 0.01) { s.left = -r; s.right = r; s.top = r * 0.86; s.bottom = -r * 0.86; s.near = 1; s.far = 60; s.updateProjectionMatrix() }
     sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(toSun, 28); sun.target.updateMatrixWorld()
   }
-  const stageOf = (a: Act): Staged | null => (!a ? null : "futures" in a ? RELEASE : "end" in a ? ENDING[a.end] : a.pick === null ? STAGE[a.event].ask : STAGE[a.event].after[a.pick])
+  const stageOf = (a: Act): Staged | null => (!a ? null : "row" in a ? ROW[!row.over ? 0 : a.row.links.at(-1)!.falls ? 2 : 1] : "end" in a ? ENDING[a.end] : a.pick === null ? STAGE[a.event].ask : STAGE[a.event].after[a.pick])
+  const restage = () => {
+    const next = stageOf(act)
+    if (next === staged) return
+    entering = next?.place !== staged?.place // a new place: everyone comes in from their own side, nobody walks through anybody
+    staged = next; stagedAt = clock
+  }
   const mine = (who: Who) => { const a = ADULTS.indexOf(who), k = KIDS.indexOf(who); return a >= 0 ? a < (look?.adults.length ?? 0) : k >= 0 ? k < (look?.kids ?? 0) : true }
   const attach = (a: Actor, what: "paper" | "phone" | "case", both: boolean) => {
     const o = held[what]; o.visible = true; a.hands[both ? "R" : what === "case" ? "L" : "R"].add(o)
@@ -266,7 +272,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
         if (!a.root.visible || entering || still) { const f = still ? m.at : m.from ?? [m.at[0] - 0.5, m.at[1] + 0.12]; a.place(s.x + f[0], floor, s.z + f[1] - 0.2, m.face); a.root.visible = true }
         a.root.position.y = floor
         const left = a.walkTo(x, z, m.face, m.speed ?? 0.95, step)
-        a.play(left > 0.3 && m.do !== "carry" && !m.hold ? "idle" : m.do === "lift" && day > 1.2 ? "gaze" : m.do)
+        a.play(left > 0.3 && m.do !== "carry" && !m.hold ? "idle" : m.do)
         const near = staged.marks.find((o) => o !== m && mine(o.who) && (o.do === "talk" || o.do === "offer" || o.do === "point" || o.do === "shake"))
         a.lookTo(near && (m.do === "listen" || m.do === "worry" || m.do === "shake") ? Math.atan2(near.at[0] - m.at[0], near.at[1] - m.at[1]) : null)
         if (m.hold) attach(a, m.hold, m.do === "read" || m.do === "count")
@@ -377,22 +383,18 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       if (!tall && !living) ox = -0.045
       wantFov = 24; blur = living ? 0.3 : 0.42
     }
-    if (flight) { // the town below, the sky above
-      const it = one()
-      if (it !== null) { // beside one lantern
-        const p = lanterns.here[it]!, low = p.y < 0.9, close = near !== null, turn = still ? 0 : Math.sin(clock * 0.25) * 0.25
-        aimTo.set(p.x, p.y + (low ? 0.02 : 0), p.z); eyeTo.set(p.x + 0.35 + turn, p.y + (low ? 0.5 : close ? 0.16 : -0.1 + day * 0.03), p.z + (close ? 1.75 : 2.3 + day * 0.05)).sub(aimTo).multiplyScalar(tall ? 1.05 : 1).add(aimTo)
-        wantFov = tall ? 42 : 27; blur = 1; ox = !tall && ratio > 1.2 ? 0.15 : 0; oy = tall ? 0.24 : 0; ease = close ? 2.6 : 5
-      } else if (day > 0.8 || goal > 40) {
-      const a = (tall ? -0.5 : -0.3) + (still ? 0 : Math.sin(clock * 0.12) * 0.05), fit = tall ? 41 / clamp(ratio, 0.42, 1) : Math.max(54, 100 / ratio)
-      aimTo.set(tall ? -0.8 : 0, tall ? 6.9 : 6.1, -0.6); eyeTo.set(Math.sin(a) * 0.95, 0.2, Math.cos(a) * 0.95).normalize().multiplyScalar(fit).add(aimTo)
-      wantFov = 24; blur = 0; ox = !tall && ratio > 1.2 ? 0.1 : 0; oy = tall ? 0.2 : 0; ease = 1.1
-      }
+    if (row.active) { // beside the row, then along with whatever is falling
+      const a = (tall ? 1.0 : 0.74) + (still ? 0 : Math.sin(clock * 0.13) * 0.03 + pointer.x * 0.04), end = row.over, run = row.running && !end, last = row.order[0] ? row.order[0].at : 8
+      const middle = p4.set(HOMEWARD.x + (tall ? last * 0.56 : last * 0.55), tall ? 1.1 : 0.85, HOMEWARD.z)
+      if (run) middle.lerp(row.focus, 0.72); else if (end) middle.set(HOMEWARD.x + (tall ? 0.1 : 0.9), staged === ROW[2] ? 0.85 : 1.2, HOMEWARD.z + 0.6)
+      const far = end ? (tall ? 11 : staged === ROW[2] ? 8.6 : 9.6) : run ? (tall ? 12.5 : 9.6) : (tall ? 10.5 + last * 1.05 : 7.6 + last * 0.86), lift = end ? 0.31 : run ? 0.25 : 0.3
+      aimTo.copy(middle); eyeTo.set(Math.sin(a) * Math.cos(lift), Math.sin(lift), Math.cos(a) * Math.cos(lift)).multiplyScalar(far).add(aimTo)
+      wantFov = tall ? 40 : 29; blur = end ? 0.8 : 0.45; ox = !tall && ratio > 1.2 ? 0.17 : 0; oy = tall ? (run ? 0.12 : 0.19) : 0; ease = run ? 2.6 : 1.7
     }
     const k = still || first ? 1 : 1 - Math.exp(-step * ease)
     eye.lerp(eyeTo, k); aim.lerp(aimTo, k); fov += (wantFov - fov) * k; offset.x += (ox - offset.x) * k; offset.y += (oy - offset.y) * k
     camera.position.copy(eye)
-    if (!still && staged) camera.position.add(p4.set(Math.sin(clock * 0.9) * 0.012, Math.sin(clock * 1.3 + 1) * 0.009, 0)) // held by hand
+    if (!still && staged) camera.position.add(p4.set(Math.sin(clock * 0.9) * 0.012, Math.sin(clock * 1.3 + 1) * 0.009 + Math.sin(clock * 47) * row.shake ** 2 * 0.05, 0)) // held by hand
     camera.lookAt(aim)
     const dist = eye.distanceTo(aim)
     camera.near = clamp(dist * 0.12, 0.2, 6); camera.far = 130; camera.fov = fov
@@ -400,15 +402,14 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     camera.updateMatrixWorld()
     const u = post.uniforms
     u.focus.value = dist * (staged ? 1.02 : 1); u.blur.value += ((tier === 2 ? blur : 0) - u.blur.value) * k
-    u.vignette.value = 0.16 + gloom * 0.25; u.bloom.value = 0.16 + gloom * 0.2 - moon * 0.13
+    u.vignette.value = 0.16 + gloom * 0.25; u.bloom.value = 0.16 + gloom * 0.2
     fallUniforms.scale.value = (size.h * density) / Math.tan((fov * Math.PI) / 360)
-    const close = !!staged && dist < 12
+    const close = !!staged && dist < 17
     if (close !== !wide) wide = !close
-    shadowFor(close ? aim.x : -0.3, close ? aim.z - 0.6 : 0, close ? 5.2 : 14.6)
+    shadowFor(close ? aim.x : -0.3, close ? aim.z - 0.6 : 0, close ? (row.active ? 9.5 : 5.2) : 14.6)
   }
 
-  const one = () => near ?? (day > 0.8 && day < 22 && goal < 40 ? lanterns.lead() : null)
-  const night = () => (flight ? 0.88 : staged?.dusk || (look!.broke !== null && day >= look!.broke - 0.3) ? 1 : 0)
+  const night = () => (row.active ? 0 : staged?.dusk || (look!.broke !== null && day >= look!.broke - 0.3) ? 1 : 0)
   const draw = (step: number) => {
     if (!look) return
     clock += step
@@ -419,9 +420,9 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     gloom += (dark - gloom) * (still || first ? 1 : Math.min(1, step * 2))
     shared.time.value = still ? 0 : clock; shared.warm.value = warm; shared.wet.value = clamp(warm * 5) * clamp(1.5 - warm * 1.4) * 0.9 + 0.12; shared.wind.value = still ? 0 : 0.7 + Math.sin(clock * 0.31) * 0.4
     fallUniforms.petals.value = warm > 0.5 ? 1 : 0; fallUniforms.amount.value = warm > 0.5 ? clamp((warm - 0.75) * 1.6, 0, 0.35) : clamp(0.85 - warm * 2.4)
-    moon += ((flight ? 1 : 0) - moon) * (still || first ? 1 : Math.min(1, step * 1.8))
-    after = flight && goal >= 90 ? (still ? 20 : Math.min(20, after + step * 4)) : 0
-    lanterns.show(!!flight); if (flight) lanterns.update(flight, day + after, still ? 0 : clock, near, camera.position, one())
+    row.update(step, still, warm)
+    round += ((row.active ? 1 : 0) - round) * (still || first ? 1 : Math.min(1, step * 2.4)); shared.clear.value = round > 0.97 ? 1 : round
+    if (act && "row" in act) restage()
     light(); people(step); life(step); film(step)
     if (tier === 2 || still || turn++ % (tier ? 2 : 3) === 0) gl.shadowMap.needsUpdate = true // a phone redraws the shadows less often
     crown.castShadow = tier > 0
@@ -431,10 +432,13 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     first = false
   }
 
-  let onFrame: (project: (p: Place) => { x: number; y: number }, gloom: number) => void = () => {}
+  type Spot = { x: number; y: number }
+  let onFrame: (project: (p: Place) => Spot, gloom: number, doors: (Spot & { down: boolean })[]) => void = () => {}
   const TOP: Record<Place, number> = { home: 5.15, school: 3.6, health: 3.0, bank: 3.4, gov: 4.4, market: 2.75, legal: 3.55, rmv: 2.75, work: 3.0 }
   const v = new THREE.Vector3()
   const project = (p: Place) => { v.set(SPOT[p].x, TOP[p], SPOT[p].z - 1).project(camera); return { x: ((v.x + 1) / 2) * size.w, y: ((1 - v.y) / 2) * size.h } }
+  const screen = (): Spot => { v.project(camera); return { x: ((v.x + 1) / 2) * size.w, y: ((1 - v.y) / 2) * size.h } }
+  const rowSpots = () => row.order.map((_, i) => { row.top(i, v); return { ...screen(), down: row.fallen(i) } })
   const setTier = (n: number) => {
     tier = n; density = Math.min(devicePixelRatio, [1, 1.35, 1.6][n]!)
     const map = [1024, 2048, 4096][n]!
@@ -449,7 +453,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     const took = (time - last) / 1000 || 0.016, step = took > 0.7 ? 2 : Math.min(0.12, took) // back from another tab: catch up at once
     last = time
     draw(step)
-    onFrame(project, gloom)
+    onFrame(project, gloom, rowSpots())
     // too slow for this machine: give up effects, then sharpness, before giving up smoothness
     if (took > 0.7) { frames = slow = 0; return } // a covered window: the browser is saving power, nothing is slow
     frames++; slow += took; wait -= took
@@ -467,7 +471,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     camera.aspect = box.width / box.height
     again()
   }
-  const again = () => { if (still && look) { draw(0.016); onFrame(project, gloom) } }
+  const again = () => { if (still && look) { draw(0.016); onFrame(project, gloom, rowSpots()) } }
   const seeSize = new ResizeObserver(resize), seeView = new IntersectionObserver((seen) => { visible = seen.at(-1)!.isIntersecting })
   seeSize.observe(canvas.parentElement!); seeView.observe(canvas)
   const move = (e: PointerEvent) => { if (e.pointerType === "mouse") { pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = (e.clientY / innerHeight) * 2 - 1 } }
@@ -475,18 +479,19 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   if (!still) { addEventListener("pointermove", move, { passive: true }); frame = requestAnimationFrame(tick) }
 
   return {
-    setLook(l: Look) { look = l; lanterns.family(l.adults.length, l.kids); again() },
+    setLook(l: Look) { look = l; again() },
     setDay(d: number) { goal = d; again() },
-    setAct(a: Act, live: boolean) { if (a) visible = true; act = a; living = live; const fates = a && "futures" in a ? a.futures : null; if (fates && fates !== flight) { lanterns.begin(fates); after = 0; day = 0 } flight = fates; near = a && "futures" in a ? a.near : null; const next = stageOf(a); if (next !== staged) { entering = next?.place !== staged?.place; staged = next; // a new place: everyone comes in from their own side, nobody walks through anybody
-      stagedAt = clock } again() },
+    setAct(a: Act, live: boolean) { if (a) visible = true; act = a; living = live; row.set(a && "row" in a ? a.row : null); restage(); again() },
     onFrame(f: typeof onFrame) { onFrame = f; again() },
-    /** The lantern under a finger, or null. */
-    lanternAt(x: number, y: number) { if (!flight) return null; let best = 46, found: number | null = null; lanterns.here.forEach((p, i) => { if (i >= flight!.length) return; v.copy(p).project(camera); if (v.z > 1) return; const d = Math.hypot(((v.x + 1) / 2) * size.w - x, ((1 - v.y) / 2) * size.h - y); if (d < best) { best = d; found = i } }); return found },
+    /** Tells the page which door starts to fall, and when the last one is still. */
+    onRow(fall: (id: string) => void, quiet: () => void) { row.live.onFall = fall; row.live.onQuiet = quiet },
+    /** The door under a finger, or null. */
+    doorAt(x: number, y: number) { let best = 80, found: number | null = null; row.order.forEach((_, i) => { row.middle(i, v); const at = screen(), d = Math.hypot(at.x - x, at.y - y); if (d < best) { best = d; found = i } }); return found },
     info: () => ({ calls, triangles, tier, fps, density, act }),
-    frame(step: number) { draw(step); onFrame(project, gloom) },
+    frame(step: number) { draw(step); onFrame(project, gloom, rowSpots()) },
     /** For filming and testing: stops the clock, moves it by hand, draws one frame. */
     pause(on: boolean) { paused = on },
-    advance(seconds: number) { for (let i = 0; i < seconds * 20; i++) { const real = tier; if (i < seconds * 20 - 1) { clock += 0.05; warm = warmth(look!.arrival, (day = goal)); gloom += (night() - gloom) * 0.1; moon += ((flight ? 1 : 0) - moon) * 0.1; if (flight && goal >= 90) after = Math.min(20, after + 0.2); people(0.05); life(0.05); film(0.05) } tier = real } draw(0.05); onFrame(project, gloom) },
+    advance(seconds: number) { for (let i = 0; i < seconds * 20; i++) { const real = tier; if (i < seconds * 20 - 1) { clock += 0.05; warm = warmth(look!.arrival, (day = goal)); gloom += (night() - gloom) * 0.1; row.update(0.05, false, warm); round += ((row.active ? 1 : 0) - round) * 0.12; if (act && "row" in act) restage(); people(0.05); life(0.05); film(0.05) } tier = real } draw(0.05); onFrame(project, gloom, rowSpots()) },
     dispose() {
       gone = true
       cancelAnimationFrame(frame)
@@ -494,7 +499,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       seeSize.disconnect(); seeView.disconnect()
       for (const o of [...parts.values()]) o.removeFromParent()
       for (const m of Object.values(materials)) m.dispose()
-      crown.dispose(); lawn.dispose(); post.dispose(); lanterns.dispose(); env?.dispose(); pmrem.dispose(); gl.dispose()
+      crown.dispose(); lawn.dispose(); post.dispose(); row.dispose(); env?.dispose(); pmrem.dispose(); gl.dispose()
     },
   }
 }

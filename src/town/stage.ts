@@ -46,9 +46,10 @@ export const STAGE: Record<EventId, { ask: Scene; after: [Scene, Scene] }> = {
       { place: "home", dusk: true, bags: [0.05, 1.45], shot: { eye: [1.5, 1.1, 4.1], aim: [0.8, 0.74, 0.7], fov: 30 }, marks: [{ who: "landlord", at: [1.7, 0.85], face: -L + 0.3, do: "point" }, { who: "dad", at: [0.85, 1.05], face: 0.3, do: "sad" }, { who: "mom", at: [0.35, 0.9], face: 0.5, do: "sad" }] }],
   },
 }
-/** Before the 200 futures: they light one lantern together and let it go. */
-export const RELEASE: Scene = { place: "home", dusk: false, shot: { eye: [1.75, 0.95, 4.0], aim: [0.74, 0.98, 0.8], fov: 27 }, marks: [
-  { who: "dad", at: [0.38, 0.92], face: 0.95, do: "lift" }, { who: "mom", at: [1.1, 0.92], face: -0.95, do: "lift" }, { who: "boy", at: [0.02, 1.3], face: 0.5, do: "gaze" }, { who: "girl", at: [1.52, 1.25], face: -0.6, do: "gaze" }] }
+/** Beside the row of doors, by the last one, which is theirs: waiting, safe, or without the rent. */
+const row = (dad: Clip, mom: Clip, girl: Clip, boy: Clip): Scene => ({ place: "home", shot: { eye: [6, 3, 9], aim: [3, 0.8, 2], fov: 29 }, marks: [
+  { who: "dad", at: [2.75, 4.05], face: 1.25, do: dad }, { who: "mom", at: [2.05, 4.2], face: 1.15, do: mom }, { who: "girl", at: [3.3, 4.35], face: 1.1, do: girl }, { who: "boy", at: [1.5, 4.45], face: 0.95, do: boy }] })
+export const ROW: [Scene, Scene, Scene] = [row("worry", "listen", "idle", "idle"), row("cheer", "cheer", "play", "cheer"), { ...row("sad", "worry", "sad", "sad"), bags: [3.95, 3.95] }]
 /** How it ends: everyone in front of the house, or the suitcases on the sidewalk. */
 export const ENDING: [Scene, Scene] = [
   { place: "home", shot: { eye: [1.3, 1.25, 4.3], aim: [0.6, 0.86, 0.6], fov: 36 }, marks: [{ who: "dad", at: [0.35, 1.0], face: 0.1, do: "cheer" }, { who: "mom", at: [0.95, 0.95], face: -0.1, do: "cheer" }, { who: "girl", at: [1.45, 1.2], face: -0.2, do: "play" }, { who: "boy", at: [-0.1, 1.25], face: 0.3, do: "cheer" }] },

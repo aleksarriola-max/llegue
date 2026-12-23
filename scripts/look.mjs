@@ -51,12 +51,14 @@ try {
       }
       await page.evaluate(() => [...document.querySelectorAll(".ending button")].find((b) => /Ver el plan/.test(b.textContent)).click()); await sleep(300)
       check("leaving the story brings the plan back", !(await page.$(".moment")))
-      await page.evaluate(() => document.querySelectorAll(".intro .row button")[1].click()); await page.waitForSelector(".sky .row", { timeout: 90000 }); await page.click(".sky .row button"); await page.waitForSelector(".sky .main"); await shot("sky-1")
-      check("15 lanterns reach the last day", /^15 de 200 llegan/.test(await page.$eval(".sky", (e) => e.textContent.trim()))); await audit("sky")
-      await page.evaluate(() => [...document.querySelectorAll(".sky button")].find((b) => /de cerca/.test(b.textContent)).click()); await sleep(200); check("a lantern tells its story", /Farol 1.*Se apagó el 1 abr.*faltaron \$/.test(await page.$eval(".sky", (e) => e.textContent))); await shot("sky-near"); await audit("lantern"); await page.click(".sky .main"); await sleep(200)
-      await page.click(".sky .main"); await sleep(400); await page.waitForSelector(".sky .row", { timeout: 90000 }); await page.click(".sky .row button"); await page.waitForSelector(".sky .main"); await shot("sky-2")
-      check("all 200 do with the other job", /^200 de 200 llegan/.test(await page.$eval(".sky", (e) => e.textContent.trim())))
-      await page.click(".sky .row button:last-child"); check("closing the sky brings the plan back", !(await page.$(".sky")))
+      const press = (words) => page.evaluate((w) => [...document.querySelectorAll(".rowbox button")].find((b) => b.textContent.includes(w)).click(), words), said = () => page.$eval(".rowbox", (e) => e.textContent), settled = async () => { await page.evaluate(() => window.llegueFilm.advance(14)); await page.waitForSelector(".odds", { timeout: 90000 }) }
+      const late = (n) => page.evaluate((n) => { const i = document.querySelector(".rowbox input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, n); i.dispatchEvent(new Event("input", { bubbles: true })) }, n)
+      await page.click(".topple"); await page.waitForSelector(".rowbox input"); await shot("doors-1"); await audit("doors")
+      check("six doors in the street", (await page.$$(".plates button")).length === 6)
+      await late(5); await press("Dejarla caer"); await settled(); check("five days late, the home stands", /sigue en pie.*Un día más y no llegaban/.test(await said())); await shot("doors-5days")
+      await press("Levantar"); await sleep(200); await late(6); await press("Dejarla caer"); await settled(); check("six days late, the rent is lost", /sin la renta.*faltan \$785/.test(await said())); await audit("lost"); await shot("doors-6days")
+      await press("sin manejar"); await page.waitForSelector(".thin", { timeout: 20000 }); await settled(); check("without driving that door falls alone", /cae sola.*200 de 200/.test(await said())); await shot("doors-bus")
+      await press("Cerrar"); check("closing the doors brings the plan back", !(await page.$(".rowbox")))
       await page.evaluate(() => document.querySelector(".sim").scrollIntoView()); await sleep(300)
     }
     if (name === "desk") {

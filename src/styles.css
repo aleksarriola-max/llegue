@@ -221,7 +221,16 @@ blockquote { margin: 0 0 1rem; padding: .6rem .9rem; background: #fff3d1; border
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .intro .row { align-items: center; }
-.sky { width: min(23rem, calc(100% - 1.5rem)); } .sky .lit { font-size: 1.9em; line-height: 1; font-variant-numeric: tabular-nums; } .sky p { margin: .5rem 0; } .sky .row { margin-top: .9rem; }
-.flying .signs button:not(:has(b)) { opacity: 0; pointer-events: none; } .flying .signs b { font-variant-numeric: tabular-nums; }
 .futures .plainbtn { padding-inline: 0; margin-top: .3rem; }
-.flying canvas { cursor: pointer; }
+.plates button { position: absolute; left: 0; top: 0; min-height: 0; padding: .25rem .65rem .3rem; display: block; border: 0; border-radius: 8px; background: #fffffff2; text-align: center; line-height: 1.15; white-space: nowrap; font-size: .95rem; }
+.plates button::before { content: ""; position: absolute; inset: -8px -4px; }
+.plates button:disabled { opacity: 1; } .plates b { display: block; font-family: var(--head); } .plates span { font-weight: 400; font-size: .85rem; }
+.plates .chosen { background: var(--gold); } .plates .aside:not(.chosen) { background: #dfe7ef; color: var(--soft); } .plates .down, .plates .down.aside { background: var(--red); color: #fff; }
+.near:has(.plates) .signs button { opacity: 0; pointer-events: none; } .town:has(.plates) canvas { cursor: pointer; }
+.rowbox { width: min(24rem, calc(100% - 1.5rem)); } .rowbox p { margin: .5rem 0; } .rowbox .row { margin-top: .9rem; }
+.rowbox label { display: grid; gap: .2rem; margin-top: .9rem; font-size: 1.05rem; } .rowbox input { padding: 0; border: 0; background: none; accent-color: var(--go); width: 100%; }
+.rowbox.thin { padding: .8rem 1.2rem; font-size: 1.1rem; } .rowbox.thin p { margin: 0; }
+.odds { border-top: 1px solid var(--rule); padding-top: .6rem; } .odds > b { font: 800 1.5rem var(--head); }
+.topple { font-size: 1.1rem; padding: .7rem 1.2rem; border-radius: 14px; }
+@media (max-width: 700px) { .plates button { font-size: .82rem; padding: .15rem .45rem .2rem; } .plates button:not(.chosen) span { display: none; } }
+.plates { position: absolute; inset: 0; z-index: 2; isolation: isolate; pointer-events: none; } .plates button { pointer-events: auto; }

@@ -2,6 +2,8 @@
 
 **Your first 90 days in the United States, before you live them.** Live them with their surprises, or move one errand and watch what happens to your job, your pay and your rent.
 
+![Two pictures of the same street, one day apart. With the permit 5 days late, four doors lie on the road and the family's red front door still stands: they cheer. With 6 days, that door is down too, and they stand beside their suitcases.](docs/doors.png)
+
 ![A snowy street in 3D with nine detailed buildings: a triple-decker house, a market, a legal aid office, the registry, a bakery, a school, a health center, a bank and a Social Security office. The family stands by their porch. A button says live the 90 days.](docs/town.png)
 
 ![A family's 90 days. The license was moved three weeks. The job and the first pay slide with it, and the door for the April 1 rent is shut and red: $785 short.](docs/drag.png)
@@ -10,17 +12,17 @@ Built for [Amplify Your Ideas](https://builder.aws.com/build/hackathons/f6996585
 
 ## Try it in one minute
 
-1. Press **Live the 90 days**. Five things go wrong, one at a time, and you decide for the family. At the end you see where your path ranks among every way it could have gone.
-2. Below the town, drag **Permit** three weeks to the right, or press *wait 3 weeks for the license*. The job moves, the first pay moves, and the April 1 rent comes up **$785 short**.
-3. Press *do nothing* and watch the doors close.
-4. Press *find a job without driving*. Next to the result, the 200 small doors go from 15 open to 200.
+1. Press **What if something runs late?** Every errand is a door in the street, and the last one is the family's home. Set the permit to **5 days** late and let it fall: the home stands. Set it to **6**: the April 1 rent is **$785 short** and the home goes down.
+2. Press *And with a job without driving?* The same door falls, and touches nothing.
+3. Press **Live the 90 days**. Five things go wrong, one at a time, and you decide for the family. At the end you see where your path ranks among every way it could have gone.
+4. Below the town, drag any step to another day, or press *do nothing* and watch the deadlines close.
 5. Open **Letters** and pick one. It gives you the date, and the sentence it came from.
 
 ## Why
 
 In a [2021 national survey](https://digirepo.nlm.nih.gov/pdfdownload/nlm:nlmuid-9918591682806676-pdf), the Urban Institute reported that 37% of adults in immigrant families with children had trouble working out whether they qualified for help, and 30% had trouble with the documents or paperwork.
 
-People who arrive get lists. A list doesn't tell you that waiting on a license costs you April's rent. The rules are public, but they're spread over many offices, mostly in English, and nobody shows how one step holds up the next.
+People who arrive get lists. A list doesn't tell you that a permit six days late can cost you April's rent. The rules are public, but they're spread over many offices, mostly in English, and nobody shows how one step holds up the next.
 
 The example family, with nothing going wrong, makes every deadline. Then we ran it 200 times with errands that take from a bit less to twice as long: it made every deadline in **15 of 200**. With a job they can reach without driving, at the same pay, **200 of 200**. That's the kind of thing a list can't tell you.
 
@@ -32,6 +34,7 @@ We looked for others before building. The ones we found, such as [HowToNYC](http
 | --- | --- |
 | Answer six questions, typing or speaking Spanish | Builds your 90 days. It never asks your name or immigration status |
 | Live the 90 days | Brings a letter, a failed test, a scam, a job offer and a rent you can't cover. Each has two answers, and a true fact with its source |
+| Let an errand run late | Shows what it brings down with it, door by door, and the exact day it becomes too much |
 | Move a step | Works out every day again: steps, deadlines and money |
 | Take a photo of a letter in English | Reads it on your phone, says what it wants and finds the date |
 | Stand at a counter | Speaks your sentence in English and tells you what the clerk asked for |
@@ -70,9 +73,9 @@ flowchart LR
   P --> C[Phone calendar]
 ```
 
-The town is modelled in Blender by code ([`blender/`](blender)): nine buildings brick by brick, twelve people with a skeleton and a face, cars, trees and snow. Hidden triangles are dropped and the light in the corners is baked in, so the whole thing is one 3.5 MB file. [Three.js](https://threejs.org) draws it in under 100 calls, with a camera that moves to each scene, shallow focus and people who talk, worry and celebrate. A slow phone drops the effects first. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid. **200 lanterns.** Press *See 200 futures*. The family lights a paper lantern with their own silhouettes painted on it, and 200 follow: the same people, with appointments that run early or late. Together they draw a house in the sky. The ones that miss a deadline go out and fall at the door that closed, and the house breaks. With the driving job 15 reach day 90; with a job that needs no driving, all 200 do. Tap any lantern to read what ran late, when the first pay came and how much was missing. Same plan, same picture, every time.
+The town is modelled in Blender by code ([`blender/`](blender)): nine buildings brick by brick, twelve people with a skeleton and a face, cars, trees and snow. Hidden triangles are dropped and the light in the corners is baked in, so the town is one 3.5 MB file. [Three.js](https://threejs.org) draws it in under 100 calls, with a camera that moves to each scene, shallow focus and people who talk, worry and celebrate. A slow phone drops the effects first. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid.
 
-![The town at night, twice. First, 200 paper lanterns draw a complete house in the sky. Then only 15 are left, faint dots mark the gaps, and the rest lie unlit at the family's door.](docs/futures.png)
+**The doors.** The simulator decides which ones fall ([`src/engine/chain.ts`](src/engine/chain.ts)): a door falls only if its day really moves, and the home only if a rent can't be paid. The gap before the home is the family's margin, in days. Then they fall as real doors would ([`src/town/row.ts`](src/town/row.ts)): each one leans on the next, wherever that one is by then. Tests check that the picture and the simulator agree for every errand and every delay up to six weeks.
 
 Without 3D, everything else still works.
 
@@ -81,8 +84,8 @@ React and TypeScript, set up for **AWS Amplify Gen 3**, following the `aws-ampli
 The browser's own speech service may send audio to its maker. The screen says so, and you can always type.
 
 ```
-src/engine   rules with their sources, and the day-by-day simulator
-src/town     the 3D town: scene, people, camera, lens
+src/engine   rules with their sources, the day-by-day simulator and the chain of doors
+src/town     the 3D town: scene, people, doors, camera, lens
 blender      the models, and build.sh to rebuild them
 src/letters  finds the topic and the date in a letter
 src/voice    questions, counter phrases and spoken stories

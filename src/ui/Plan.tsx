@@ -2,7 +2,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { calendar } from "../engine/calendar"
 import { addDays, showDate } from "../engine/dates"
 import { CHECKED, GUESS, NOTES, RULES, SOURCES, type TaskId } from "../engine/rules"
-import { busiestWeek, changes, futures, badLuck, HORIZON, simulate, type Edits, type Profile, type Result, type Strategy } from "../engine/sim"
+import { chain, path, standing, type Push } from "../engine/chain"
+import { busiestWeek, changes, badLuck, HORIZON, simulate, type Edits, type Profile, type Result, type Strategy } from "../engine/sim"
 import { livedEdits, nextEvent } from "../engine/story"
 import { CARD, DOORS, PLANS } from "../engine/words"
 import { money, t, type Lang } from "../i18n"
@@ -12,9 +13,8 @@ import { Say } from "./speech"
 import type { Letter } from "./store"
 import { START, Story, type StoryState } from "./Story"
 import { Timeline } from "./Timeline"
-import { DOOR_AT, type Place } from "../town/map"
 import type { Act } from "../town/scene"
-import { Sky, type Flight } from "./Sky"
+import { Row, type RowState } from "./Row"
 import { Town } from "./Town"
 
 type Props = { profile: Profile; mine: boolean; letters: Letter[]; lang: Lang; onProfile: (p: Profile) => void; onForget: () => void; open: TaskId | null; setOpen: (id: TaskId | null) => void }
@@ -29,9 +29,8 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
   const [cursor, setCursor] = useState(0)
   const [scrubbed, setScrubbed] = useState(false)
   const [story, setStory] = useState<StoryState | null>(null)
-  const [sky, setSky] = useState<Flight | null>(null)
-  const [near, setNear] = useState<number | null>(null)
-  const timer = useRef(0)
+  const [row, setRow] = useState<RowState | null>(null)
+  const timer = useRef(0), soon = useRef(0)
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches
 
   const profile = useMemo(() => (byBus ? { ...asked, drives: false } : asked), [asked, byBus])
@@ -44,7 +43,7 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
   const touched = byBus || edits.nothing || Object.keys(edits.notBefore ?? {}).length > 0
   const licence = base.tasks.find((x) => x.id === "permit" || x.id === "convert")
 
-  const stop = () => { clearInterval(timer.current); setPlaying(null); setScrubbed(false) }
+  const stop = () => { clearInterval(timer.current); clearTimeout(soon.current); setPlaying(null); setScrubbed(false) }
   /** Lets the days pass from `from`, calling `each` on every one. It stops when `each` says so. */
   const play = (from: number, ms: number, each: (d: number) => boolean) => {
     clearInterval(timer.current)
@@ -73,11 +72,11 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
   }
   const begin = () => { reset(); setCursor(0); live(START, 0); document.querySelector(".town")?.scrollIntoView({ block: "start" }) }
   const pick = (i: 0 | 1) => { if (story?.event) setStory({ picks: { ...story.picks, [story.event.id]: i }, event: null, just: { event: story.event, pick: i, before: now }, over: false }) }
-  useEffect(() => () => clearInterval(timer.current), [])
-  const reset = () => { stop(); setStory(null); setSky(null); setCursor(0); setEdits((e) => ({ takes: e.takes })); setByBus(false); setStuck(null) }
+  useEffect(() => () => { clearInterval(timer.current); clearTimeout(soon.current) }, [])
+  const reset = () => { stop(); setStory(null); setRow(null); setCursor(0); setEdits((e) => ({ takes: e.takes })); setByBus(false); setStuck(null) }
   const moveTask = (id: TaskId, to: number) => {
     stop()
-    setStory(null); setSky(null)
+    setStory(null); setRow(null)
     const next: Edits = { ...edits, nothing: false, notBefore: { ...edits.notBefore, [id]: to } }
     const got = simulate(profile, strategy, next).tasks.find((x) => x.id === id)?.start ?? null
     setStuck(got !== null && got > to ? id : null)
@@ -90,20 +89,32 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
     setEdits((e) => ({ takes: e.takes, nothing: true }))
     sweep(100)
   }
-  /** The 200 futures of a plan, as lanterns over the town. */
-  const fly = (bus: boolean) => {
-    stop(); setStory(null)
-    if (bus !== byBus) setByBus(bus)
-    const runs = futures({ ...asked, drives: asked.drives && !bus }, strategy, edits.nothing ? { takes: edits.takes } : edits)
-    setSky({ runs, fates: runs.map(({ door }) => door && { at: DOOR_AT[door.id], day: door.day }), bus })
-    setNear(null)
-    document.querySelector(".town")?.scrollIntoView({ block: "start" })
-    if (calm) return setCursor(HORIZON)
-    setCursor(0)
-    timer.current = window.setTimeout(() => play(0, 215, () => true), 3600) // time to see them light it
+  /** The row of doors: which errand slips, by how much, and whether it has been let go. */
+  const line = useMemo(() => path(asked, edits.takes), [asked, edits.takes])
+  const canBus = asked.drives && asked.workDoc === "yes"
+  const links = useMemo(() => row && chain(asked, row.bus, strategy, edits.takes, row.push), [asked, row?.bus, row?.push, strategy, edits.takes])
+  const odds = useMemo(() => row?.go ? { luck: standing(asked, row.bus, strategy, edits.takes, row.push), before: standing(asked, false, strategy, edits.takes, row.push) } : { luck: 0, before: 0 }, [asked, row?.bus, row?.push, row?.go, strategy, edits.takes])
+  const stand = (next: RowState) => { // up again, waiting for a push
+    clearInterval(timer.current); clearTimeout(soon.current)
+    setPlaying(null); setScrubbed(false); setStory(null); setStuck(null); setCursor(0)
+    setEdits((e) => ({ takes: e.takes })); setByBus(next.bus); setRow({ ...next, go: false, done: false })
   }
-  const tally = useMemo(() => { if (!sky) return undefined; const n: Partial<Record<Place, number>> = {}; for (const f of sky.fates) if (f && f.day <= cursor) n[f.at] = (n[f.at] ?? 0) + 1; return n }, [sky, cursor])
-  const act = useMemo<Act>(() => sky ? { futures: sky.fates, near } : !story ? null : story.over ? { end: now.doors.some((d) => d.state === "missed" && d.day <= HORIZON) ? 1 : 0 } : story.event ? { event: story.event.id, pick: null } : story.just ? { event: story.just.event.id, pick: story.just.pick } : null, [story, now, sky, near])
+  const letGo = (bus: boolean, push: Push) => {
+    const start = simulate(bus ? { ...asked, drives: false } : asked, strategy, { takes: edits.takes }).tasks.find((x) => x.id === push.id)?.start ?? 0
+    setEdits((e) => ({ takes: e.takes, notBefore: { [push.id]: start + push.days } })); setByBus(bus); setRow({ bus, push, go: true, done: false })
+  }
+  const openRow = () => { stand({ bus: byBus && line.length > 1, push: { id: line.find((x) => x === "permit" || x === "convert") ?? "job", days: 7 }, go: false, done: false }); document.querySelector(".town")?.scrollIntoView({ block: "start" }) }
+  /** The date runs along with the doors: each one falls on its own day. */
+  const fell = (id: string) => {
+    const x = links?.links.find((k) => k.id === id)
+    runTo(Math.min(HORIZON, x?.day ?? 0, links?.rent?.day ?? HORIZON))
+  }
+  const runTo = (to: number) => {
+    clearInterval(timer.current)
+    if (calm) return setCursor(to)
+    timer.current = window.setInterval(() => setCursor((c) => { if (c >= to) { clearInterval(timer.current); return c } return c + 1 }), 28)
+  }
+  const act = useMemo<Act>(() => row && links ? { row: { links: links.links, spare: links.spare, push: row.push.id, go: row.go } } : !story ? null : story.over ? { end: now.doors.some((d) => d.state === "missed" && d.day <= HORIZON) ? 1 : 0 } : story.event ? { event: story.event.id, pick: null } : story.just ? { event: story.just.event.id, pick: story.just.pick } : null, [story, now, links, row?.go])
   const save = () => {
     const url = URL.createObjectURL(new Blob([calendar(profile, now, letters, lang)], { type: "text/calendar" }))
     Object.assign(document.createElement("a"), { href: url, download: "llegue.ics" }).click()
@@ -112,19 +123,20 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
 
   return (
     <>
-      <Town living={!!story || !!sky} profile={profile} result={now} day={cursor} act={act} tally={tally} onLantern={setNear} lang={lang} onOpen={setOpen}>
+      <Town living={!!story || !!row} profile={profile} result={now} day={cursor} act={act} date={day} onDoor={(id) => row && !row.go && letGo(row.bus, { ...row.push, id: id as TaskId })} onFall={fell} onQuiet={() => { setRow((r) => r && { ...r, done: true }); if (!links?.rent) runTo(HORIZON) }} lang={lang} onOpen={setOpen}>
       <div className="intro">
         <h1>{es ? <>Nadie te explica el país. <em>LLEGUÉ te lo simula.</em></> : <>Nobody explains the country to you. <em>LLEGUÉ simulates it.</em></>}</h1>
         <p>{mine ? (es ? "Estos son tus primeros 90 días. Vívelos con sorpresas, o mueve un trámite abajo y mira qué pasa." : "These are your first 90 days. Live them with surprises, or move a step below and see what happens.")
           : es ? "Una familia inventada llega a Massachusetts el 4 de enero, con dos niños y $8,800. Decide por ellos." : "An invented family arrives in Massachusetts on January 4 with two kids and $8,800. Decide for them."}</p>
-        {!story && !sky && <div className="row"><button className="main live" onClick={begin}>{es ? "Vive los 90 días" : "Live the 90 days"}</button><button onClick={() => fly(byBus)}>{es ? "Ver 200 futuros" : "See 200 futures"}</button></div>}
+        {!story && !row && <div className="row"><button className="main live" onClick={begin}>{es ? "Vive los 90 días" : "Live the 90 days"}</button>{line.length > 0 && <button className="topple" onClick={openRow}>{es ? "¿Y si algo se atrasa?" : "What if something runs late?"}</button>}</div>}
       </div>
-      {sky && <Sky {...{ flight: sky, cursor, lang, near, day }} onNear={setNear} onSkip={() => { clearInterval(timer.current); setCursor(HORIZON) }} canBus={asked.drives && asked.workDoc === "yes"} onFly={fly} onClose={reset} />}
+      {row && links && <Row {...{ state: row, chain: links, ...odds, canBus: canBus && line.length > 1, lang, day }} onDays={(days) => setRow({ ...row, push: { ...row.push, days } })} onPush={() => letGo(row.bus, row.push)}
+        onBus={(bus) => { stand({ ...row, bus }); soon.current = window.setTimeout(() => bus && letGo(bus, row.push), calm ? 0 : 2600) }} onUp={() => stand(row)} onClose={reset} />}
       {story && <Story state={story} profile={asked} now={now} strategy={strategy} takes={edits.takes} lang={lang} day={day} onPick={pick} onGo={() => live(story, cursor)} onAgain={begin} onLeave={reset} />}
       <div className="hud">
         <b className="date">{day(cursor)}</b>
-        <input type="range" min={0} max={HORIZON} value={cursor} disabled={!!story} aria-label={es ? "Día" : "Day"} aria-valuetext={day(cursor, true)}
-          onChange={(e) => { if (sky) { clearInterval(timer.current); return setCursor(+e.target.value) } stop(); setScrubbed(true); setCursor(+e.target.value) }} />
+        <input type="range" min={0} max={HORIZON} value={cursor} disabled={!!story || !!row} aria-label={es ? "Día" : "Day"} aria-valuetext={day(cursor, true)}
+          onChange={(e) => { stop(); setScrubbed(true); setCursor(+e.target.value) }} />
         <b className={"purse" + (now.cash[cursor]! < 0 ? " red" : "")}>{money(now.cash[cursor]!)}</b>
         {story && !story.over && <button className="plainbtn" onClick={reset}>{es ? "Salir" : "Leave"}</button>}
       </div>
@@ -133,14 +145,14 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
       <section className="sim" aria-label={es ? "Simulador" : "Simulator"}>
         {!story && <div className="choices">
           <span>{es ? "¿Y si…" : "What if they…"}</span>
-          {licence && <button aria-pressed={!edits.nothing && !!edits.notBefore?.[licence.id]} onClick={() => { reset(); setEdits((e) => ({ takes: e.takes, notBefore: { [licence.id]: licence.start! + 21 } })); sweep() }}>{es ? "espero 3 semanas para la licencia?" : "wait 3 weeks for the license?"}</button>}
+          {licence && <button aria-pressed={!edits.nothing && edits.notBefore?.[licence.id] === licence.start! + 21} onClick={() => { reset(); setEdits((e) => ({ takes: e.takes, notBefore: { [licence.id]: licence.start! + 21 } })); sweep() }}>{es ? "espero 3 semanas para la licencia?" : "wait 3 weeks for the license?"}</button>}
           {asked.drives && asked.workDoc === "yes" && <button aria-pressed={byBus} onClick={() => { reset(); setByBus(true); sweep() }}>{es ? "busco un trabajo sin manejar?" : "find a job without driving?"}</button>}
           <button className="danger" aria-pressed={!!edits.nothing} onClick={nothing}>{es ? "no hago nada?" : "do nothing?"}</button>
           {touched && <button className="plainbtn" onClick={reset}>{es ? "Volver al plan" : "Back to the plan"}</button>}
         </div>}
         {!story && <div className="result">
         <Outcome {...{ base, now, diff, touched: !!touched, nothing: !!edits.nothing, playing, stuck, lang, day }} />
-        {luck !== null && !edits.nothing && !story && <Luck good={luck} lang={lang} onFly={() => fly(byBus)} />}
+        {luck !== null && !edits.nothing && !story && <Luck good={luck} lang={lang} onFly={line.length > 0 ? openRow : null} />}
         </div>}
         <Timeline profile={asked} base={base} now={now} letters={letters} lang={lang} playing={story ? cursor : playing ?? (scrubbed ? cursor : null)} onMove={moveTask} onOpen={setOpen} />
         <p className="small legend">{es ? "Las puertas son plazos: las que cierran se ponen rojas. Los días que tarda cada trámite son cálculos nuestros. Toca una tarjeta para cambiarlos." : "Doors are deadlines: the ones that close turn red. How long each step takes is our guess. Tap a card to change it."}</p>
@@ -211,13 +223,13 @@ function Outcome({ base, now, diff, touched, nothing, playing, stuck, lang, day 
 }
 
 /** One small door for every future. The person sees what a decision does to all of them at once. */
-function Luck({ good, lang, onFly }: { good: number; lang: Lang; onFly: () => void }) {
+function Luck({ good, lang, onFly }: { good: number; lang: Lang; onFly: (() => void) | null }) {
   const es = lang === "es"
   return (
     <div className="futures">
       <p><b>{es ? `${good} de 200 futuros salen bien` : `${good} of 200 futures work out`}</b> {es ? "cuando los trámites se atrasan." : "when errands run late."}</p>
       <div aria-hidden>{Array.from({ length: 200 }, (_, i) => <i key={i} className={i < good ? "open" : ""} />)}</div>
-      <button className="plainbtn" onClick={onFly}>{es ? "Verlos volar sobre el pueblo" : "Watch them fly over the town"}</button>
+      {onFly && <button className="plainbtn" onClick={onFly}>{es ? "Ver cómo un atraso tumba lo demás" : "See how one delay brings down the rest"}</button>}
     </div>
   )
 }
