@@ -1,6 +1,6 @@
 import type { Text } from "../i18n"
 
-/** The day a person last read each source. The screen shows it. */
+/** The day we looked these up, from search extracts of each page. A person still has to read every page in full. */
 export const CHECKED = "2026-12-23"
 
 export type Source = { name: string; url: string }

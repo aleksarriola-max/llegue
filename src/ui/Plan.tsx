@@ -231,7 +231,7 @@ function Detail({ id, now, takes, lang, day, onTakes, onMove, onClose }: { id: T
         <label className="takes">{es ? "¿Cuántos días te dijeron que tarda?" : "How many days did they tell you it takes?"}
           <input type="number" inputMode="numeric" min={1} max={120} value={takes} onChange={(e) => { const n = Math.round(+e.target.value); if (n >= 1 && n <= 120) onTakes(n) }} />
         </label>
-        <p className="small">{es ? "Fuente" : "Source"}: {rule.sources.map((s, i) => <span key={s}>{i > 0 && ", "}<a href={SOURCES[s].url} target="_blank" rel="noreferrer">{SOURCES[s].name}</a></span>)}. {es ? "Leída el" : "Read on"} {showDate(CHECKED, lang)}. {es ? "Es información general, no asesoría legal." : "General information, not legal advice."}</p>
+        <p className="small">{es ? "Fuente" : "Source"}: {rule.sources.map((s, i) => <span key={s}>{i > 0 && ", "}<a href={SOURCES[s].url} target="_blank" rel="noreferrer">{SOURCES[s].name}</a></span>)}. {es ? "Consultada el" : "Looked up on"} {showDate(CHECKED, lang)}. {es ? "Confírmala antes de ir." : "Check it before you go."} {es ? "Es información general, no asesoría legal." : "General information, not legal advice."}</p>
       </div>
     </dialog>
   )

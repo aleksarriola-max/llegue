@@ -10,7 +10,7 @@ const [a, b, c] = [LETTERS, HARD, LAST].map(scoreLetters) as [ReturnType<typeof 
 const good = people.filter((x) => !x.wrong.length).length, right = choices.filter((x) => x.ok).length
 const report = `# What we measured
 
-Made by \`npm run eval\`. Sources read on ${CHECKED}. Every family and letter here is invented, and the same team wrote the tests and the program. No newcomer has tried LLEGUÉ yet.
+Made by \`npm run eval\`. Sources looked up on ${CHECKED}, from search extracts. Every family and letter here is invented, and the same team wrote the tests and the program. No newcomer has tried LLEGUÉ yet.
 
 | What | Result |
 | --- | --- |

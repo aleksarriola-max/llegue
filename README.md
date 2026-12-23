@@ -41,9 +41,9 @@ We wrote both the tests and the program. **No newly arrived family has used LLEG
 
 ## What's a rule and what's a guess
 
-Deadlines come only from official pages, kept with their links in [`src/engine/rules.ts`](src/engine/rules.ts) and read on December 23, 2026. How long an errand takes is our guess: the screen says so and lets you change it.
+Deadlines come only from official pages, kept with their links in [`src/engine/rules.ts`](src/engine/rules.ts) and looked up on December 23, 2026. We worked from search extracts of those pages, so a person still has to read each one in full. How long an errand takes is our guess: the screen says so and lets you change it.
 
-Reading the rules again paid off:
+Looking the rules up again paid off:
 
 - Men 18 to 25 no longer register themselves with Selective Service. That changed on **December 18, 2026**. Many guides still say 30 days.
 - You don't need a Social Security number to open a bank account. Our own first plan had that wrong.
