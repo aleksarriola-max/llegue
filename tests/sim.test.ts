@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { calendar } from "../src/engine/calendar"
 import { addBusinessDays, addDays, isIso } from "../src/engine/dates"
 import { RULES, SOURCES, type TaskId } from "../src/engine/rules"
-import { badLuck, changes, EXAMPLE, simulate, steps, type Profile, type Strategy } from "../src/engine/sim"
+import { badLuck, changes, futures, HORIZON, EXAMPLE, simulate, steps, type Profile, type Strategy } from "../src/engine/sim"
 
 const PLANS: Strategy[] = ["fast", "safe", "kids"]
 const families: Profile[] = []
@@ -57,6 +57,9 @@ describe("the simulator", () => {
   it("gives the same luck every time", () => {
     expect(badLuck(EXAMPLE, "fast")).toBe(badLuck(EXAMPLE, "fast"))
     expect(badLuck({ ...EXAMPLE, savings: 0 }, "fast")).toBe(0)
+    const runs = futures(EXAMPLE, "fast")
+    expect(runs.filter((x) => !x).length / runs.length).toBe(badLuck(EXAMPLE, "fast"))
+    for (const x of runs) if (x) { expect(x.state).toBe("missed"); expect(x.day).toBeLessThanOrEqual(HORIZON) }
   })
 })
 

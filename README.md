@@ -70,7 +70,11 @@ flowchart LR
   P --> C[Phone calendar]
 ```
 
-The town is modelled in Blender by code ([`blender/`](blender)): nine buildings brick by brick, twelve people with a skeleton and a face, cars, trees and snow. Hidden triangles are dropped and the light in the corners is baked in, so the whole thing is one 3.5 MB file. [Three.js](https://threejs.org) draws it in under 100 calls, with a camera that moves to each scene, shallow focus and people who talk, worry and celebrate. A slow phone drops the effects first. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid. Without 3D, everything else still works.
+The town is modelled in Blender by code ([`blender/`](blender)): nine buildings brick by brick, twelve people with a skeleton and a face, cars, trees and snow. Hidden triangles are dropped and the light in the corners is baked in, so the whole thing is one 3.5 MB file. [Three.js](https://threejs.org) draws it in under 100 calls, with a camera that moves to each scene, shallow focus and people who talk, worry and celebrate. A slow phone drops the effects first. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid. **200 lanterns.** Press *See 200 futures*: each paper lantern is the same family with appointments that run early or late. The ones that miss a deadline go out and fall at the door that closed. With the driving job 15 reach day 90; with a job that needs no driving, all 200 do. Same plan, same picture, every time.
+
+![The town at night. A handful of paper lanterns float in a dark blue sky and a red heap lies at the family's door. A panel says 15 of 200 reach day 90, and that the rent put out 185.](docs/futures.png)
+
+Without 3D, everything else still works.
 
 React and TypeScript, set up for **AWS Amplify Gen 3**, following the `aws-amplify` skill ([how we used it](docs/AGENT_TOOLKIT.md)). It isn't deployed yet. There's no server and no database, and after the first visit it opens without a signal. Letters are read by [Tesseract](https://github.com/naptha/tesseract.js) inside the browser. No language model is involved: plain code decides, so the same answers always give the same plan.
 

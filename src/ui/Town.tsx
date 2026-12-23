@@ -31,9 +31,9 @@ function lookOf(p: Profile, r: Result): Look {
   }
 }
 
-type Props = { living: boolean; profile: Profile; result: Result; day: number; act: Act; lang: Lang; onOpen: (id: TaskId) => void; children: ReactNode }
+type Props = { living: boolean; profile: Profile; result: Result; day: number; act: Act; tally?: Partial<Record<Place, number>>; lang: Lang; onOpen: (id: TaskId) => void; children: ReactNode }
 /** The family's town. It draws the simulation and decides nothing, so the page works the same without it. */
-export function Town({ living, profile, result, day, act, lang, onOpen, children }: Props) {
+export function Town({ living, profile, result, day, act, tally, lang, onOpen, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null)
   const labels = useRef<Partial<Record<Place, HTMLButtonElement | null>>>({})
   const [scene, setScene] = useState<TownScene | null>(null)
@@ -61,10 +61,11 @@ export function Town({ living, profile, result, day, act, lang, onOpen, children
   useEffect(() => scene?.setDay(day), [scene, day])
   useEffect(() => scene?.setAct(act, living), [scene, act, living])
 
+  const flying = !!act && "futures" in act
   const here = act && "event" in act ? STAGE[act.event].ask.place : null
   const used = [...new Set(result.tasks.map((x) => x.id).map((id) => WHERE[id]))]
   return (
-    <div className={"town" + (scene ? " ready" : "") + (act ? " near" : "") + (living ? " living" : "")} ref={box}>
+    <div className={"town" + (scene ? " ready" : "") + (act && !flying ? " near" : "") + (flying ? " flying" : "") + (living ? " living" : "")} ref={box}>
       <canvas ref={canvas} aria-hidden />
       <div className="signs">
         {used.map((name) => {
@@ -73,7 +74,7 @@ export function Town({ living, profile, result, day, act, lang, onOpen, children
           const busy = result.tasks.some((x) => WHERE[x.id] === name && x.start !== null && day >= x.start && day < x.start + 4)
           return (
             <button key={name} ref={(el) => { labels.current[name] = el }} className={(shut ? "shut" : busy ? "busy" : "") + (here === name ? " here" : "")}
-              onClick={() => onOpen(first.id)} title={t(RULES[first.id].title, lang)}>{t(NAMES[name], lang)}</button>
+              onClick={() => onOpen(first.id)} title={t(RULES[first.id].title, lang)}>{t(NAMES[name], lang)}{tally?.[name] ? <b> {tally[name]}</b> : null}</button>
           )
         })}
       </div>

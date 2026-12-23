@@ -220,3 +220,7 @@ blockquote { margin: 0 0 1rem; padding: .6rem .9rem; background: #fff3d1; border
   .grip { width: 44px; padding: 9px 14px; } .card { padding-right: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.intro .row { align-items: center; }
+.sky { width: min(23rem, calc(100% - 1.5rem)); } .sky .lit { font-size: 1.9em; line-height: 1; font-variant-numeric: tabular-nums; } .sky p { margin: .5rem 0; } .sky .row { margin-top: .9rem; }
+.flying .signs button:not(:has(b)) { opacity: 0; pointer-events: none; } .flying .signs b { font-variant-numeric: tabular-nums; }
+.futures .plainbtn { padding-inline: 0; margin-top: .3rem; }

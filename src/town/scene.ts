@@ -5,6 +5,7 @@ import type { EventId } from "../engine/story"
 import { CAST, createActor, type Actor, type Who } from "./actors"
 import plants from "./assets/plants.json"
 import townUrl from "./assets/town.glb?url"
+import { createLanterns, type Fate } from "./lanterns"
 import { SPOT, warmth, whereIs, type Place, type Stop } from "./map"
 import { createPost } from "./post"
 import { ENDING, STAGE, type Scene as Staged } from "./stage"
@@ -21,7 +22,7 @@ export type Look = {
   car: number | null // the day the license arrives
 }
 /** What the story is showing: a surprise, what an answer turned into, or the ending. */
-export type Act = { event: EventId; pick: 0 | 1 | null } | { end: 0 | 1 } | null
+export type Act = { event: EventId; pick: 0 | 1 | null } | { end: 0 | 1 } | { futures: Fate[] } | null
 export const FILES = [townUrl]
 
 const C = (hex: string) => new THREE.Color(hex)
@@ -214,6 +215,9 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   const chimneys = [[9.15, 3.35, 1.0, 1], [-10.2, 5.0, 1.2, 0.6], [-1.2, 3.6, 1.4, 0.45]] as const
   const smoke = chimneys.flatMap((c, k) => Array.from({ length: 6 }, (_, i) => { const s = new THREE.Sprite(smokeMat.clone()); scene.add(s); return { s, c, f: i / 6 + k * 0.03 } }))
 
+  const lanterns = createLanterns(scene)
+  let flight: Fate[] | null = null, after = 0, moon = 0 // after: days the last lanterns keep falling
+
   // state
   let look: Look | null = null, day = 0, goal = 0, act: Act = null, living = false, entering = false, staged: Staged | null = null, stagedAt = 0, gone = false, frame = 0, clock = 0
   let gloom = 0, lit = -1, warm = 0, size = { w: 2, h: 1 }, density = 1, slow = 0, frames = 0, wide = true, calls = 0, triangles = 0
@@ -224,15 +228,17 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   const mixInto = (to: THREE.Color, winter: string, spring: string, night: string) => to.set(winter).lerp(col.set(spring), warm).lerp(col.set(night), gloom)
   const light = () => { // colours of the season and of the hour
     mixInto(skyColors.top.value, "#3f86d0", "#2f93e0", "#22386f"); mixInto(skyColors.low.value, "#cfe3f5", "#c4e8f7", "#e0977c"); mixInto(skyColors.floor.value, "#9fc3e6", "#8fcbe8", "#46548c"); mixInto(skyColors.glow.value, "#ffe0b0", "#fff0c8", "#ff8a50")
+    if (moon > 0.001) { skyColors.top.value.lerp(col.set("#0b1744"), moon); skyColors.low.value.lerp(col.set("#3f549f"), moon); skyColors.floor.value.lerp(col.set("#18235a"), moon); skyColors.glow.value.lerp(col.set("#8fa4ff"), moon) }
     mixInto(sun.color, "#ffe3bd", "#ffedcf", "#ffb48c")
-    sun.intensity = 4.3 - gloom * 2.5
+    sun.color.lerp(col.set("#a9bcff"), moon)
+    sun.intensity = 4.3 - gloom * 2.5 - moon * 0.9
     scene.environmentIntensity = 0.95 + gloom * 0.75
     toSun.set(-0.52 - gloom * 0.25, 0.74 - warm * -0.1 - gloom * 0.42, 0.55).normalize()
     skyColors.sunDir.value.copy(toSun)
     glow.uniforms.on!.value = gloom; lamp.color.setScalar(0.9 + gloom * 4.2); lampSoft.color.setScalar(0.8 + gloom * 1.6)
-    const dark = staged?.dusk || (look?.broke != null && day >= look.broke - 0.3)
+    const dark = !flight && (staged?.dusk || (look?.broke != null && day >= look.broke - 0.3))
     glowHome.uniforms.on!.value = dark ? -gloom : gloom
-    const key = Math.round(warm * 6) * 10 + Math.round(gloom * 6)
+    const key = Math.round(warm * 6) * 10 + Math.round(gloom * 6) + Math.round(moon * 6) * 100
     if (key !== lit) { lit = key; relight() }
   }
   const shadowFor = (x: number, z: number, r: number) => {
@@ -240,7 +246,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     if (Math.abs(s.right - r) > 0.01) { s.left = -r; s.right = r; s.top = r * 0.86; s.bottom = -r * 0.86; s.near = 1; s.far = 60; s.updateProjectionMatrix() }
     sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(toSun, 28); sun.target.updateMatrixWorld()
   }
-  const stageOf = (a: Act): Staged | null => (!a ? null : "end" in a ? ENDING[a.end] : a.pick === null ? STAGE[a.event].ask : STAGE[a.event].after[a.pick])
+  const stageOf = (a: Act): Staged | null => (!a || "futures" in a ? null : "end" in a ? ENDING[a.end] : a.pick === null ? STAGE[a.event].ask : STAGE[a.event].after[a.pick])
   const mine = (who: Who) => { const a = ADULTS.indexOf(who), k = KIDS.indexOf(who); return a >= 0 ? a < (look?.adults.length ?? 0) : k >= 0 ? k < (look?.kids ?? 0) : true }
   const attach = (a: Actor, what: "paper" | "phone" | "case", both: boolean) => {
     const o = held[what]; o.visible = true; a.hands[both ? "R" : what === "case" ? "L" : "R"].add(o)
@@ -371,6 +377,11 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       if (!tall && !living) ox = -0.045
       wantFov = 24; blur = living ? 0.3 : 0.42
     }
+    if (flight) { // the town below, the sky above
+      const a = (tall ? -0.5 : -0.3) + (still ? 0 : Math.sin(clock * 0.12) * 0.05), fit = tall ? 41 / clamp(ratio, 0.42, 1) : Math.max(47, 88 / ratio)
+      aimTo.set(tall ? -3.4 : -0.4, tall ? 2.6 : 4.1, -0.6); eyeTo.set(Math.sin(a) * 0.95, 0.3, Math.cos(a) * 0.95).normalize().multiplyScalar(fit).add(aimTo)
+      wantFov = 24; blur = 0; ox = !tall && ratio > 1.2 ? 0.1 : 0; oy = tall ? 0.2 : 0; ease = 1.5
+    }
     const k = still || first ? 1 : 1 - Math.exp(-step * ease)
     eye.lerp(eyeTo, k); aim.lerp(aimTo, k); fov += (wantFov - fov) * k; offset.x += (ox - offset.x) * k; offset.y += (oy - offset.y) * k
     camera.position.copy(eye)
@@ -382,23 +393,27 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     camera.updateMatrixWorld()
     const u = post.uniforms
     u.focus.value = dist * (staged ? 1.02 : 1); u.blur.value += ((tier === 2 ? blur : 0) - u.blur.value) * k
-    u.vignette.value = 0.16 + gloom * 0.25; u.bloom.value = 0.16 + gloom * 0.2
+    u.vignette.value = 0.16 + gloom * 0.25; u.bloom.value = 0.16 + gloom * 0.2 - moon * 0.17
     fallUniforms.scale.value = (size.h * density) / Math.tan((fov * Math.PI) / 360)
     const close = !!staged && dist < 12
     if (close !== !wide) wide = !close
     shadowFor(close ? aim.x : -0.3, close ? aim.z - 0.6 : 0, close ? 5.2 : 14.6)
   }
 
+  const night = () => (flight ? 0.88 : staged?.dusk || (look!.broke !== null && day >= look!.broke - 0.3) ? 1 : 0)
   const draw = (step: number) => {
     if (!look) return
     clock += step
     day += (goal - day) * (still ? 1 : Math.min(1, step * 7))
     if (Math.abs(goal - day) < 0.01) day = goal
-    const w = warmth(look.arrival, day), dark = staged?.dusk || (look.broke !== null && day >= look.broke - 0.3) ? 1 : 0
+    const w = warmth(look.arrival, day), dark = night()
     warm += (w - warm) * (still || first ? 1 : Math.min(1, step * 5))
     gloom += (dark - gloom) * (still || first ? 1 : Math.min(1, step * 2))
     shared.time.value = still ? 0 : clock; shared.warm.value = warm; shared.wet.value = clamp(warm * 5) * clamp(1.5 - warm * 1.4) * 0.9 + 0.12; shared.wind.value = still ? 0 : 0.7 + Math.sin(clock * 0.31) * 0.4
     fallUniforms.petals.value = warm > 0.5 ? 1 : 0; fallUniforms.amount.value = warm > 0.5 ? clamp((warm - 0.75) * 1.6, 0, 0.35) : clamp(0.85 - warm * 2.4)
+    moon += ((flight ? 1 : 0) - moon) * (still || first ? 1 : Math.min(1, step * 1.8))
+    after = flight && goal >= 90 ? (still ? 16 : Math.min(16, after + step * 4.5)) : 0
+    lanterns.show(!!flight); if (flight) lanterns.update(flight, day + after, still ? 0 : clock)
     light(); people(step); life(step); film(step)
     if (tier === 2 || still || turn++ % (tier ? 2 : 3) === 0) gl.shadowMap.needsUpdate = true // a phone redraws the shadows less often
     crown.castShadow = tier > 0
@@ -454,14 +469,14 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   return {
     setLook(l: Look) { look = l; again() },
     setDay(d: number) { goal = d; again() },
-    setAct(a: Act, live: boolean) { act = a; living = live; const next = stageOf(a); if (next !== staged) { entering = next?.place !== staged?.place; staged = next; // a new place: everyone comes in from their own side, nobody walks through anybody
+    setAct(a: Act, live: boolean) { act = a; living = live; flight = a && "futures" in a ? a.futures : null; const next = stageOf(a); if (next !== staged) { entering = next?.place !== staged?.place; staged = next; // a new place: everyone comes in from their own side, nobody walks through anybody
       stagedAt = clock } again() },
     onFrame(f: typeof onFrame) { onFrame = f; again() },
     info: () => ({ calls, triangles, tier, fps, density, act }),
     frame(step: number) { draw(step); onFrame(project, gloom) },
     /** For filming and testing: stops the clock, moves it by hand, draws one frame. */
     pause(on: boolean) { paused = on },
-    advance(seconds: number) { for (let i = 0; i < seconds * 20; i++) { const real = tier; if (i < seconds * 20 - 1) { clock += 0.05; warm = warmth(look!.arrival, (day = goal)); gloom += ((staged?.dusk || (look!.broke !== null && day >= look!.broke - 0.3) ? 1 : 0) - gloom) * 0.1; people(0.05); life(0.05); film(0.05) } tier = real } draw(0.05); onFrame(project, gloom) },
+    advance(seconds: number) { for (let i = 0; i < seconds * 20; i++) { const real = tier; if (i < seconds * 20 - 1) { clock += 0.05; warm = warmth(look!.arrival, (day = goal)); gloom += (night() - gloom) * 0.1; moon += ((flight ? 1 : 0) - moon) * 0.1; if (flight && goal >= 90) after = Math.min(16, after + 0.22); people(0.05); life(0.05); film(0.05) } tier = real } draw(0.05); onFrame(project, gloom) },
     dispose() {
       gone = true
       cancelAnimationFrame(frame)
@@ -469,7 +484,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       seeSize.disconnect(); seeView.disconnect()
       for (const o of [...parts.values()]) o.removeFromParent()
       for (const m of Object.values(materials)) m.dispose()
-      crown.dispose(); lawn.dispose(); post.dispose(); env?.dispose(); pmrem.dispose(); gl.dispose()
+      crown.dispose(); lawn.dispose(); post.dispose(); lanterns.dispose(); env?.dispose(); pmrem.dispose(); gl.dispose()
     },
   }
 }

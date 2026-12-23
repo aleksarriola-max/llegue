@@ -1,5 +1,5 @@
 import type { TaskId } from "../engine/rules"
-import type { Placed } from "../engine/sim"
+import type { Door, Placed } from "../engine/sim"
 
 export type Place = "home" | "school" | "health" | "bank" | "gov" | "market" | "legal" | "rmv" | "work"
 /** Door positions. Two streets run left to right; an alley joins them. */
@@ -14,6 +14,9 @@ export const WHERE: Record<TaskId, Place> = {
   address: "home", move: "home", legal: "legal", ssn: "gov", ar11: "gov", bank: "bank", health: "health", school: "school",
   wic: "market", permit: "rmv", road: "rmv", convert: "rmv", job: "work", i9: "work",
 }
+
+/** Where each deadline lives in the town. */
+export const DOOR_AT: Record<Door["id"], Place> = { health: "health", i9: "work", ar11: "gov", rent: "home" }
 
 type P = [number, number]
 export function route(a: Place, b: Place): P[] {

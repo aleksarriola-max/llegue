@@ -237,18 +237,18 @@ function dice(seed: number) {
   }
 }
 
-/** Runs the same plan with appointments that come early or late (0.7 to 2 times our guess). */
-export function badLuck(p: Profile, strategy: Strategy, edits: Edits = {}, runs = 200) {
+/** Runs the same plan with appointments that come early or late (0.7 to 2 times our guess). Each run is null, or the first door that closes. */
+export function futures(p: Profile, strategy: Strategy, edits: Edits = {}, runs = 200): (Door | null)[] {
   const roll = dice(90)
-  let fine = 0
-  for (let i = 0; i < runs; i++) {
+  return Array.from({ length: runs }, () => {
     const takes: Edits["takes"] = {}
     for (const { id } of steps(p)) takes[id] = Math.max(1, Math.round((edits.takes?.[id] ?? GUESS[id]) * (0.7 + roll() * 1.3)))
     const r = simulate(p, strategy, { ...edits, takes }, HORIZON + 1)
-    if (!r.doors.some((d) => d.state === "missed" && d.day <= HORIZON)) fine++
-  }
-  return fine / runs
+    return r.doors.find((d) => d.state === "missed" && d.day <= HORIZON) ?? null
+  })
 }
+/** The share of those runs where every deadline is met. */
+export const badLuck = (p: Profile, strategy: Strategy, edits: Edits = {}, runs = 200) => futures(p, strategy, edits, runs).filter((x) => !x).length / runs
 
 /** Most errands begun in any seven days. */
 export const busiestWeek = (r: Result) =>
