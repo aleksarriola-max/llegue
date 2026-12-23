@@ -3,13 +3,16 @@ import { calendar } from "../engine/calendar"
 import { addDays, showDate } from "../engine/dates"
 import { CHECKED, GUESS, NOTES, RULES, SOURCES, type TaskId } from "../engine/rules"
 import { badLuck, busiestWeek, changes, HORIZON, simulate, type Edits, type Profile, type Result, type Strategy } from "../engine/sim"
+import { livedEdits, nextEvent } from "../engine/story"
 import { CARD, DOORS, PLANS } from "../engine/words"
 import { money, t, type Lang } from "../i18n"
 import { PLACES } from "../places"
 import { Questions } from "./Questions"
 import { Say } from "./speech"
 import type { Letter } from "./store"
+import { START, Story, type StoryState } from "./Story"
 import { Timeline } from "./Timeline"
+import { Town } from "./Town"
 
 type Props = { profile: Profile; mine: boolean; letters: Letter[]; lang: Lang; onProfile: (p: Profile) => void; onForget: () => void; open: TaskId | null; setOpen: (id: TaskId | null) => void }
 
@@ -20,35 +23,67 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
   const [byBus, setByBus] = useState(false)
   const [playing, setPlaying] = useState<number | null>(null)
   const [stuck, setStuck] = useState<TaskId | null>(null)
+  const [cursor, setCursor] = useState(0)
+  const [scrubbed, setScrubbed] = useState(false)
+  const [story, setStory] = useState<StoryState | null>(null)
   const timer = useRef(0)
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches
 
   const profile = useMemo(() => (byBus ? { ...asked, drives: false } : asked), [asked, byBus])
   const base = useMemo(() => simulate(asked, strategy, { takes: edits.takes }), [asked, strategy, edits.takes])
-  const now = useMemo(() => simulate(profile, strategy, edits), [profile, strategy, edits])
+  const now = useMemo(() => simulate(profile, strategy, story ? livedEdits(profile, story.picks, strategy, edits.takes) : edits), [profile, strategy, edits, story?.picks])
   const diff = useMemo(() => changes(base, now), [base, now])
   const day = (n: number, long = false) => showDate(addDays(asked.arrival, n), lang, long)
   const later = useDeferredValue(edits)
-  const luck = useMemo(() => (later.nothing ? null : Math.round(badLuck(profile, strategy, later) * 200)), [profile, strategy, later])
+  const luck = useMemo(() => (later.nothing || story ? null : Math.round(badLuck(profile, strategy, later) * 200)), [profile, strategy, later, !!story])
   const touched = byBus || edits.nothing || Object.keys(edits.notBefore ?? {}).length > 0
   const licence = base.tasks.find((x) => x.id === "permit" || x.id === "convert")
 
-  const stop = () => { clearInterval(timer.current); setPlaying(null) }
+  const stop = () => { clearInterval(timer.current); setPlaying(null); setScrubbed(false) }
+  /** Lets the days pass from `from`, calling `each` on every one. It stops when `each` says so. */
+  const play = (from: number, ms: number, each: (d: number) => boolean) => {
+    clearInterval(timer.current)
+    let d = from
+    timer.current = window.setInterval(() => {
+      d += 1
+      setCursor(Math.min(d, HORIZON))
+      if (d > HORIZON || !each(d)) clearInterval(timer.current)
+    }, ms)
+  }
+  /** Shows a whole future quickly after a decision. */
+  const sweep = (ms = 70) => {
+    if (calm) return setCursor(HORIZON)
+    setCursor(0)
+    setPlaying(0)
+    play(0, ms, (d) => { setPlaying(d >= HORIZON ? null : d); return d < HORIZON })
+  }
+  const live = (state: StoryState, from: number) => {
+    const r = simulate(asked, strategy, livedEdits(asked, state.picks, strategy, edits.takes))
+    const next = nextEvent(asked, r, state.picks, from)
+    const arrive = () => { setPlaying(null); if (next) setStory({ ...state, just: null, event: next.event }); else setStory({ ...state, just: null, over: true }) }
+    const goal = next?.day ?? HORIZON
+    setStory({ ...state, just: null, event: null })
+    if (calm || goal <= from) { setCursor(goal); return arrive() }
+    play(from, 300, (d) => { if (d >= goal) arrive(); return d < goal })
+  }
+  const begin = () => { reset(); setCursor(0); live(START, 0); document.querySelector(".town")?.scrollIntoView({ block: "start" }) }
+  const pick = (i: 0 | 1) => { if (story?.event) setStory({ picks: { ...story.picks, [story.event.id]: i }, event: null, just: { event: story.event, pick: i, before: now }, over: false }) }
   useEffect(() => () => clearInterval(timer.current), [])
-  const reset = () => { stop(); setEdits((e) => ({ takes: e.takes })); setByBus(false); setStuck(null) }
+  const reset = () => { stop(); setStory(null); setCursor(0); setEdits((e) => ({ takes: e.takes })); setByBus(false); setStuck(null) }
   const moveTask = (id: TaskId, to: number) => {
     stop()
+    setStory(null)
     const next: Edits = { ...edits, nothing: false, notBefore: { ...edits.notBefore, [id]: to } }
     const got = simulate(profile, strategy, next).tasks.find((x) => x.id === id)?.start ?? null
     setStuck(got !== null && got > to ? id : null)
     setEdits(next)
+    const lost = simulate(profile, strategy, next).doors.find((d) => d.state === "missed" && d.day <= HORIZON)
+    setCursor(lost ? lost.day : Math.min(HORIZON, got ?? 0))
   }
   const nothing = () => {
     reset()
     setEdits((e) => ({ takes: e.takes, nothing: true }))
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    let d = 0
-    setPlaying(0)
-    timer.current = window.setInterval(() => { d += 1; if (d > HORIZON) stop(); else setPlaying(d) }, 100)
+    sweep(100)
   }
   const save = () => {
     const url = URL.createObjectURL(new Blob([calendar(profile, now, letters, lang)], { type: "text/calendar" }))
@@ -58,25 +93,36 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
 
   return (
     <>
-      <section className="intro">
+      <Town living={!!story} profile={profile} result={now} day={cursor} focus={story?.event?.at ?? story?.just?.event.at ?? null} lang={lang} onOpen={setOpen}>
+      <div className="intro">
         <h1>{es ? <>Nadie te explica el país. <em>LLEGUÉ te lo simula.</em></> : <>Nobody explains the country to you. <em>LLEGUÉ simulates it.</em></>}</h1>
-        <p>{mine ? (es ? "Estos son tus primeros 90 días. Mueve un trámite y mira qué pasa después." : "These are your first 90 days. Move a step and see what happens next.")
-          : es ? "Una familia inventada llega a Massachusetts el 4 de enero, con dos niños y $8,800. Mueve un trámite y mira qué les pasa." : "An invented family arrives in Massachusetts on January 4 with two kids and $8,800. Move a step and see what happens to them."}</p>
-      </section>
+        <p>{mine ? (es ? "Estos son tus primeros 90 días. Vívelos con sorpresas, o mueve un trámite abajo y mira qué pasa." : "These are your first 90 days. Live them with surprises, or move a step below and see what happens.")
+          : es ? "Una familia inventada llega a Massachusetts el 4 de enero, con dos niños y $8,800. Decide por ellos." : "An invented family arrives in Massachusetts on January 4 with two kids and $8,800. Decide for them."}</p>
+        {!story && <button className="main live" onClick={begin}>{es ? "Vive los 90 días" : "Live the 90 days"}</button>}
+      </div>
+      {story && <Story state={story} profile={asked} now={now} strategy={strategy} takes={edits.takes} lang={lang} day={day} onPick={pick} onGo={() => live(story, cursor)} onAgain={begin} onLeave={reset} />}
+      <div className="hud">
+        <b className="date">{day(cursor)}</b>
+        <input type="range" min={0} max={HORIZON} value={cursor} disabled={!!story} aria-label={es ? "Día" : "Day"} aria-valuetext={day(cursor, true)}
+          onChange={(e) => { stop(); setScrubbed(true); setCursor(+e.target.value) }} />
+        <b className={"purse" + (now.cash[cursor]! < 0 ? " red" : "")}>{money(now.cash[cursor]!)}</b>
+        {story && !story.over && <button className="plainbtn" onClick={reset}>{es ? "Salir" : "Leave"}</button>}
+      </div>
+      </Town>
 
       <section className="sim" aria-label={es ? "Simulador" : "Simulator"}>
-        <div className="choices">
+        {!story && <div className="choices">
           <span>{es ? "¿Y si…" : "What if they…"}</span>
-          {licence && <button aria-pressed={!edits.nothing && !!edits.notBefore?.[licence.id]} onClick={() => { reset(); setEdits((e) => ({ takes: e.takes, notBefore: { [licence.id]: licence.start! + 21 } })) }}>{es ? "espero 3 semanas para la licencia?" : "wait 3 weeks for the license?"}</button>}
-          {asked.drives && asked.workDoc === "yes" && <button aria-pressed={byBus} onClick={() => { reset(); setByBus(true) }}>{es ? "busco un trabajo sin manejar?" : "find a job without driving?"}</button>}
+          {licence && <button aria-pressed={!edits.nothing && !!edits.notBefore?.[licence.id]} onClick={() => { reset(); setEdits((e) => ({ takes: e.takes, notBefore: { [licence.id]: licence.start! + 21 } })); sweep() }}>{es ? "espero 3 semanas para la licencia?" : "wait 3 weeks for the license?"}</button>}
+          {asked.drives && asked.workDoc === "yes" && <button aria-pressed={byBus} onClick={() => { reset(); setByBus(true); sweep() }}>{es ? "busco un trabajo sin manejar?" : "find a job without driving?"}</button>}
           <button className="danger" aria-pressed={!!edits.nothing} onClick={nothing}>{es ? "no hago nada?" : "do nothing?"}</button>
           {touched && <button className="plainbtn" onClick={reset}>{es ? "Volver al plan" : "Back to the plan"}</button>}
-        </div>
-        <div className="result">
+        </div>}
+        {!story && <div className="result">
         <Outcome {...{ base, now, diff, touched: !!touched, nothing: !!edits.nothing, playing, stuck, lang, day }} />
-        {luck !== null && !edits.nothing && <Luck good={luck} lang={lang} />}
-        </div>
-        <Timeline profile={asked} base={base} now={now} letters={letters} lang={lang} playing={playing} onMove={moveTask} onOpen={setOpen} />
+        {luck !== null && !edits.nothing && !story && <Luck good={luck} lang={lang} />}
+        </div>}
+        <Timeline profile={asked} base={base} now={now} letters={letters} lang={lang} playing={story ? cursor : playing ?? (scrubbed ? cursor : null)} onMove={moveTask} onOpen={setOpen} />
         <p className="small legend">{es ? "Las puertas son plazos: las que cierran se ponen rojas. Los días que tarda cada trámite son cálculos nuestros. Toca una tarjeta para cambiarlos." : "Doors are deadlines: the ones that close turn red. How long each step takes is our guess. Tap a card to change it."}</p>
       </section>
 

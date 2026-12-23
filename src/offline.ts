@@ -5,6 +5,7 @@ export function keepOffline() {
     try {
       await navigator.serviceWorker.register("/sw.js")
       await document.fonts.ready
+      await import("./town/scene")
       const files = [...new Set(performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.startsWith(location.origin + "/assets/")))]
       const cache = await caches.open("llegue")
       await cache.addAll(["/", ...files])

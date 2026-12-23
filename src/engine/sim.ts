@@ -16,7 +16,11 @@ export type Profile = {
 }
 
 export type Strategy = "fast" | "safe" | "kids"
-export type Edits = { notBefore?: Partial<Record<TaskId, number>>; takes?: Partial<Record<TaskId, number>>; nothing?: boolean }
+export type Edits = { notBefore?: Partial<Record<TaskId, number>>; takes?: Partial<Record<TaskId, number>>; nothing?: boolean
+  more?: Partial<Record<TaskId, number>> // days lost on top of `takes`
+  cash?: { day: number; amount: number }[]
+  offer?: { day: number; pay: number } // a job that needs no driving
+}
 
 export type Placed = {
   id: TaskId
@@ -45,6 +49,7 @@ export type Result = {
 
 export const HORIZON = 90
 const FAR = 240
+const OFFER_STARTS_IN = 3
 
 export function healthWindow(arrival: string) {
   const own = addDays(arrival, OFFICIAL.healthWindowDays)
@@ -113,15 +118,23 @@ export function simulate(p: Profile, strategy: Strategy = "fast", edits: Edits =
   let fees = 0
   let moveIn: number | null = null
   let renting = p.housing === "rent"
-  const takes = (id: TaskId) => edits.takes?.[id] ?? GUESS[id]
+  let wage = p.pay
+  const takes = (id: TaskId) => (edits.takes?.[id] ?? GUESS[id]) + (edits.more?.[id] ?? 0)
   const jobStart = () => tasks.get("job")?.finish ?? null
   const firstPay = () => (jobStart() === null ? null : jobStart()! + GUESS.firstPayAfter)
 
   for (let day = 0; day <= until; day++) {
     const date = addDays(p.arrival, day)
     const paid = firstPay()
-    if (paid !== null && day >= paid && (day - paid) % 14 === 0) balance += (p.pay * 12) / 26
+    if (paid !== null && day >= paid && (day - paid) % 14 === 0) balance += (wage * 12) / 26
     if (day > 0) balance -= p.living / 30
+    for (const c of edits.cash ?? []) if (c.day === day) balance += c.amount
+    const job = tasks.get("job")
+    if (edits.offer?.day === day && job?.start === null) {
+      job.start = day
+      job.finish = day + OFFER_STARTS_IN
+      wage = edits.offer.pay
+    }
     if (renting && day > 0 && date.endsWith("-01") && moveIn !== day) {
       const short = p.rent - balance
       doors.push({ id: "rent", day, state: short > 0.5 ? "missed" : "made", ...(short > 0.5 ? { short: Math.round(short) } : {}) })

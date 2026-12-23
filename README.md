@@ -1,6 +1,8 @@
 # LLEGUÉ
 
-**Your first 90 days in the United States, before you live them.** Move one errand and watch what happens to your job, your pay and your rent.
+**Your first 90 days in the United States, before you live them.** Live them with their surprises, or move one errand and watch what happens to your job, your pay and your rent.
+
+![A small town at dusk. The family stands outside a dark house with its door shut. The insurance door is red too. A panel says two doors closed, and that this path came in number 24 of 24.](docs/town.png)
 
 ![A family's 90 days. The license was moved three weeks. The job and the first pay slide with it, and the door for the April 1 rent is shut and red: $785 short.](docs/drag.png)
 
@@ -8,10 +10,11 @@ Built for [Amplify Your Ideas](https://builder.aws.com/build/hackathons/f6996585
 
 ## Try it in one minute
 
-1. Drag **Permit** three weeks to the right, or press *wait 3 weeks for the license*. The job moves, the first pay moves, and the April 1 rent comes up **$785 short**.
-2. Press *do nothing* and watch the doors close.
-3. Press *find a job without driving*. Next to the result, the 200 small doors go from 15 open to 200.
-4. Open **Letters** and pick one. It gives you the date, and the sentence it came from.
+1. Press **Live the 90 days**. Five things go wrong, one at a time, and you decide for the family. At the end you see where your path ranks among every way it could have gone.
+2. Below the town, drag **Permit** three weeks to the right, or press *wait 3 weeks for the license*. The job moves, the first pay moves, and the April 1 rent comes up **$785 short**.
+3. Press *do nothing* and watch the doors close.
+4. Press *find a job without driving*. Next to the result, the 200 small doors go from 15 open to 200.
+5. Open **Letters** and pick one. It gives you the date, and the sentence it came from.
 
 ## Why
 
@@ -28,6 +31,7 @@ We looked for others before building. The ones we found, such as [HowToNYC](http
 | You | LLEGUÉ |
 | --- | --- |
 | Answer six questions, typing or speaking Spanish | Builds your 90 days. It never asks your name or immigration status |
+| Live the 90 days | Brings a letter, a failed test, a scam, a job offer and a rent you can't cover. Each has two answers, and a true fact with its source |
 | Move a step | Works out every day again: steps, deadlines and money |
 | Take a photo of a letter in English | Reads it on your phone, says what it wants and finds the date |
 | Stand at a counter | Speaks your sentence in English and tells you what the clerk asked for |
@@ -66,12 +70,15 @@ flowchart LR
   P --> C[Phone calendar]
 ```
 
+The town is [Three.js](https://threejs.org), about 57 draw calls, with every shape built in code. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid. Without 3D, everything else still works.
+
 React and TypeScript, set up for **AWS Amplify Gen 3**, following the `aws-amplify` skill ([how we used it](docs/AGENT_TOOLKIT.md)). It isn't deployed yet. There's no server and no database, and after the first visit it opens without a signal. Letters are read by [Tesseract](https://github.com/naptha/tesseract.js) inside the browser. No language model is involved: plain code decides, so the same answers always give the same plan.
 
 The browser's own speech service may send audio to its maker. The screen says so, and you can always type.
 
 ```
 src/engine   rules with their sources, and the day-by-day simulator
+src/town     the 3D town
 src/letters  finds the topic and the date in a letter
 src/voice    questions, counter phrases and spoken stories
 src/ui       the screens
@@ -91,6 +98,7 @@ npm run build && npm run look   # visits every page, desktop and phone, with an 
 - Massachusetts only. General information, not legal advice.
 - It doesn't work out immigration deadlines, such as asylum. It sends people to legal aid.
 - Federal holidays aren't skipped, so a deadline may show a day early, never late.
+- The surprises and their dollar amounts are invented. The rules beside them are not.
 - The counter helper knows 18 common requests. For anything else it says it didn't understand.
 
 MIT license.

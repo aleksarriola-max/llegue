@@ -23,6 +23,10 @@ export const SOURCES = {
   deposit: { name: "Mass.gov, paying a security deposit", url: "https://www.mass.gov/info-details/learn-about-paying-a-security-deposit" },
   receipt: { name: "Mass.gov, security deposits and last month's rent", url: "https://www.mass.gov/info-details/security-deposits-and-last-months-rent" },
   legal: { name: "Mass.gov, immigration legal aid list", url: "https://www.mass.gov/doc/immigration-legal-aid-referral-list/download" },
+  children: { name: "Mass.gov, Children's Medical Security Plan", url: "https://www.mass.gov/childrens-medical-security-plan" },
+  retake: { name: "Mass.gov, learner's permit exam overview", url: "https://www.mass.gov/doc/learners-permit-exam-overview/download" },
+  notario: { name: "Massachusetts Attorney General, notario fraud", url: "https://www.mass.gov/immigrationscams" },
+  raft: { name: "Mass.gov, RAFT flyer", url: "https://www.mass.gov/doc/raft-printable-flyer/download" },
   sss: { name: "Selective Service System", url: "https://www.sss.gov" },
 } satisfies Record<string, Source>
 
@@ -100,9 +104,9 @@ export const RULES: Record<TaskId, Rule> = {
   health: {
     area: "papers",
     title: { es: "Seguro médico", en: "Health insurance" },
-    why: { es: "Mudarte desde otro país te abre una ventana para entrar. Son 60 días: confírmalos con el Health Connector, porque pueden pedirte prueba. Pregunta también por MassHealth.", en: "Moving here from another country opens a window to sign up. It's 60 days: confirm it with the Health Connector, since they may ask for proof. Ask about MassHealth too." },
+    why: { es: "Mudarte desde otro país te abre una ventana para entrar. Son 60 días: confírmalos con el Health Connector, porque pueden pedirte prueba. Pregunta también por MassHealth. Hay un plan para menores de 19 años con cualquier ingreso.", en: "Moving here from another country opens a window to sign up. It's 60 days: confirm it with the Health Connector, since they may ask for proof. Ask about MassHealth too. There is a plan for children under 19 at any income." },
     bring: [{ es: "Fecha en que llegaste", en: "The date you arrived" }, { es: "Ingresos de la familia", en: "Family income" }, { es: "Papeles de migración, si los tienes", en: "Immigration papers, if you have them" }],
-    sources: ["moved", "sixty", "enroll"],
+    sources: ["moved", "sixty", "enroll", "children"],
     say: { es: "Me acabo de mudar a Massachusetts y quiero seguro médico.", en: "I just moved to Massachusetts and I would like health insurance." },
   },
   school: {

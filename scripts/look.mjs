@@ -9,7 +9,7 @@ const server = spawn("npx", ["vite", "preview", "--port", "4199", "--strictPort"
 const base = "http://localhost:4199/"
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 for (let i = 0; i < 40; i++) { try { await fetch(base); break } catch { await sleep(250) } }
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", args: ["--no-sandbox", "--lang=es"] })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", args: ["--no-sandbox", "--lang=es", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] })
 const problems = []
 let offline = false
 const check = (name, ok) => { console.log(ok ? "ok  " : "FAIL", name); if (!ok) problems.push(name) }
@@ -28,8 +28,30 @@ try {
       check(`${name} ${where} accessibility ${bad.join("; ")}`, !bad.length)
       check(`${name} ${where} fits the screen`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
-    await page.goto(base); await page.waitForSelector(".card"); await page.evaluate(() => document.fonts.ready); await sleep(300)
+    await page.goto(base); await page.waitForSelector(".card"); await page.evaluate(() => document.fonts.ready); await page.waitForSelector(".town.ready", { timeout: 30000 }); await sleep(2500)
     await shot("1-plan"); await shot("1-full", true); await audit("plan")
+    { // live the 90 days, always taking the second answer, then the first
+      const drawn = await page.evaluate(() => window.llegueTown().calls); check(`the town draws in ${drawn} calls`, drawn > 10 && drawn < 100)
+      for (const pick of [2, 1]) {
+        await page.evaluate((again) => document.querySelector(again ? ".ending .main" : ".live").click(), pick === 1)
+        const seen = []
+        while (seen.length < 8) {
+          await page.waitForSelector(".answers, .ending:not(.old)", { timeout: 60000 })
+          if (await page.$(".ending")) break
+          seen.push(await page.$eval(".moment h2", (e) => e.textContent)); await sleep(1200)
+          await shot(`story${pick}-${seen.length}`)
+          await page.click(`.answers button:nth-child(${pick})`); await page.waitForSelector(".after"); await sleep(700); await shot(`story${pick}-${seen.length}b`)
+          await page.click(".after .main"); await sleep(300)
+        }
+        await sleep(1500); await shot(`story${pick}-end`)
+        const end = await page.$eval(".ending", (e) => e.textContent)
+        check(`answers ${pick}: ${seen.length} surprises, ${end.slice(0, 40)}`, pick === 2 ? seen.length === 5 && /cerraron 2/.test(end) : seen.length === 4 && /lugar 1\./.test(end))
+        if (pick === 2) await audit("ending")
+      }
+      await page.evaluate(() => [...document.querySelectorAll(".ending button")].find((b) => /Ver el plan/.test(b.textContent)).click()); await sleep(300)
+      check("leaving the story brings the plan back", !(await page.$(".moment")))
+      await page.evaluate(() => document.querySelector(".sim").scrollIntoView()); await sleep(300)
+    }
     if (name === "desk") {
       const card = await page.evaluateHandle(() => [...document.querySelectorAll(".card")].find((c) => /Permiso/.test(c.textContent)))
       const b = await card.boundingBox()
@@ -45,7 +67,7 @@ try {
     await page.click(".choices button:nth-of-type(2)"); check(`the 200 futures answer the decision: ${before} to ${await luck()}`, before < 40 && (await luck()) === 200); await shot("2-bus")
     await page.click(".choices .danger"); await sleep(6900); await shot("3-nothing-week9"); await sleep(3600); await shot("4-nothing-end")
     check("doing nothing closes health", /seguro médico/.test(await text()))
-    await page.click(".plainbtn"); await sleep(100)
+    await page.click(".choices .plainbtn"); await sleep(100)
     await page.click(".card"); await page.waitForSelector("dialog[open]"); await sleep(200); await shot("5-detail"); await audit("detail"); await page.keyboard.press("Escape")
     await page.click(".lang"); await sleep(150); await shot("6-english"); await page.click(".lang")
     await page.goto(base + "#/cartas"); await page.waitForSelector(".samples")
