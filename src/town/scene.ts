@@ -39,7 +39,8 @@ export async function loadTown(progress: (part: number) => void) {
 
 export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Map<string, THREE.Object3D>) {
   const touch = matchMedia("(pointer: coarse)").matches
-  const forced = sessionStorage.getItem("llegue-tier")
+  let forced: string | null = null
+  try { forced = sessionStorage.getItem("llegue-tier") } catch { /* private window */ }
   /** 2 is everything, 1 drops the shallow focus, 0 is plain rendering for a slow phone. */
   let tier = forced ? +forced : touch ? 1 : 2
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" })
