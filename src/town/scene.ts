@@ -50,6 +50,10 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   gl.toneMapping = THREE.NeutralToneMapping
   gl.toneMappingExposure = 1.0
   gl.info.autoReset = false
+  if (!forced && tier === 2) { // a laptop chip starts lighter
+    const g = gl.getContext(), x = g.getExtension("WEBGL_debug_renderer_info"), chip = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ""
+    if (/intel|uhd|iris|swiftshader|llvmpipe|microsoft basic|radeon\(tm\) graphics|vega/i.test(chip) && !/arc/i.test(chip)) tier = 1
+  }
   const post = createPost(gl)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(26, 2, 1, 120)
@@ -395,7 +399,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     shared.time.value = still ? 0 : clock; shared.warm.value = warm; shared.wet.value = clamp(warm * 5) * clamp(1.5 - warm * 1.4) * 0.9 + 0.12; shared.wind.value = still ? 0 : 0.7 + Math.sin(clock * 0.31) * 0.4
     fallUniforms.petals.value = warm > 0.5 ? 1 : 0; fallUniforms.amount.value = warm > 0.5 ? clamp((warm - 0.75) * 1.6, 0, 0.35) : clamp(0.85 - warm * 2.4)
     light(); people(step); life(step); film(step)
-    if (tier === 2 || still || turn++ % (tier ? 2 : 4) === 0) gl.shadowMap.needsUpdate = true // a phone redraws the shadows less often
+    if (tier === 2 || still || turn++ % (tier ? 2 : 3) === 0) gl.shadowMap.needsUpdate = true // a phone redraws the shadows less often
     crown.castShadow = tier > 0
     gl.info.reset()
     if (tier > 0) { post.render(scene, camera) } else { gl.setRenderTarget(null); gl.render(scene, camera) }
@@ -408,22 +412,27 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   const v = new THREE.Vector3()
   const project = (p: Place) => { v.set(SPOT[p].x, TOP[p], SPOT[p].z - 1).project(camera); return { x: ((v.x + 1) / 2) * size.w, y: ((1 - v.y) / 2) * size.h } }
   const setTier = (n: number) => {
-    tier = n; density = Math.min(devicePixelRatio, [1, 1.5, 1.75][n]!)
+    tier = n; density = Math.min(devicePixelRatio, [1, 1.35, 1.6][n]!)
     const map = [1024, 2048, 4096][n]!
     if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null }
     resize()
   }
-  let last = 0, visible = true, paused = false
+  let last = 0, wait = 1.5, fps = 0, visible = true, paused = false
   const tick = (time: number) => {
     if (gone) return
     frame = requestAnimationFrame(tick)
-    if (!visible || paused) { last = time; return }
-    const took = (time - last) / 1000 || 0.016, step = Math.min(0.05, took)
+    if (!visible || paused) { last = time; frames = slow = 0; wait = 0.5; return }
+    const took = (time - last) / 1000 || 0.016, step = Math.min(0.12, took)
     last = time
     draw(step)
     onFrame(project, gloom)
-    // too slow for this machine: give up effects before giving up smoothness
-    if (!forced && took < 0.5) { frames++; slow += took; if (frames === 45) { if (slow / frames > 0.03 && tier > 0) setTier(tier - 1); frames = 0; slow = 0 } }
+    // too slow for this machine: give up effects, then sharpness, before giving up smoothness
+    if (took > 0.7) { frames = slow = 0; return } // a covered window: the browser is saving power, nothing is slow
+    frames++; slow += took; wait -= took
+    if (!forced && wait < 0 && (frames >= 40 || slow > 3)) {
+      if (slow / frames > 0.026) { if (tier > 0) setTier(tier - 1); else if (density > 0.55) { density *= 0.8; resize() } }
+      fps = frames / slow; frames = 0; slow = 0
+    }
   }
   function resize() {
     const box = canvas.parentElement!.getBoundingClientRect()
@@ -446,7 +455,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     setDay(d: number) { goal = d; again() },
     setAct(a: Act, live: boolean) { act = a; living = live; const next = stageOf(a); if (next !== staged) { staged = next; stagedAt = clock } again() },
     onFrame(f: typeof onFrame) { onFrame = f; again() },
-    info: () => ({ calls, triangles, tier, act }),
+    info: () => ({ calls, triangles, tier, fps, density, act }),
     frame(step: number) { draw(step); onFrame(project, gloom) },
     /** For filming and testing: stops the clock, moves it by hand, draws one frame. */
     pause(on: boolean) { paused = on },

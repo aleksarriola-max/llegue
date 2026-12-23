@@ -7,7 +7,7 @@
   font: 400 1.0625rem/1.5 "Atkinson Hyperlegible Next", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; overflow-x: clip; }
 h1, h2, h3 { font-family: var(--head); line-height: 1.1; margin: 0; text-wrap: balance; }
 h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 800; letter-spacing: -.02em; }
 h2 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); font-weight: 750; }
