@@ -51,9 +51,10 @@ try {
       }
       await page.evaluate(() => [...document.querySelectorAll(".ending button")].find((b) => /Ver el plan/.test(b.textContent)).click()); await sleep(300)
       check("leaving the story brings the plan back", !(await page.$(".moment")))
-      await page.evaluate(() => document.querySelectorAll(".intro .row button")[1].click()); await page.waitForSelector(".sky .row", { timeout: 90000 }); await shot("sky-1")
+      await page.evaluate(() => document.querySelectorAll(".intro .row button")[1].click()); await page.waitForSelector(".sky .row", { timeout: 90000 }); await page.click(".sky .row button"); await page.waitForSelector(".sky .main"); await shot("sky-1")
       check("15 lanterns reach the last day", /^15 de 200 llegan/.test(await page.$eval(".sky", (e) => e.textContent.trim()))); await audit("sky")
-      await page.click(".sky .main"); await sleep(400); await page.waitForSelector(".sky .row", { timeout: 90000 }); await shot("sky-2")
+      await page.evaluate(() => [...document.querySelectorAll(".sky button")].find((b) => /de cerca/.test(b.textContent)).click()); await sleep(200); check("a lantern tells its story", /Farol 1.*Se apagó el 1 abr.*faltaron \$/.test(await page.$eval(".sky", (e) => e.textContent))); await shot("sky-near"); await audit("lantern"); await page.click(".sky .main"); await sleep(200)
+      await page.click(".sky .main"); await sleep(400); await page.waitForSelector(".sky .row", { timeout: 90000 }); await page.click(".sky .row button"); await page.waitForSelector(".sky .main"); await shot("sky-2")
       check("all 200 do with the other job", /^200 de 200 llegan/.test(await page.$eval(".sky", (e) => e.textContent.trim())))
       await page.click(".sky .row button:last-child"); check("closing the sky brings the plan back", !(await page.$(".sky")))
       await page.evaluate(() => document.querySelector(".sim").scrollIntoView()); await sleep(300)

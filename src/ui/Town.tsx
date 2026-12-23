@@ -31,9 +31,9 @@ function lookOf(p: Profile, r: Result): Look {
   }
 }
 
-type Props = { living: boolean; profile: Profile; result: Result; day: number; act: Act; tally?: Partial<Record<Place, number>>; lang: Lang; onOpen: (id: TaskId) => void; children: ReactNode }
+type Props = { living: boolean; profile: Profile; result: Result; day: number; act: Act; tally?: Partial<Record<Place, number>>; onLantern: (i: number) => void; lang: Lang; onOpen: (id: TaskId) => void; children: ReactNode }
 /** The family's town. It draws the simulation and decides nothing, so the page works the same without it. */
-export function Town({ living, profile, result, day, act, tally, lang, onOpen, children }: Props) {
+export function Town({ living, profile, result, day, act, tally, onLantern, lang, onOpen, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null)
   const labels = useRef<Partial<Record<Place, HTMLButtonElement | null>>>({})
   const [scene, setScene] = useState<TownScene | null>(null)
@@ -66,7 +66,7 @@ export function Town({ living, profile, result, day, act, tally, lang, onOpen, c
   const used = [...new Set(result.tasks.map((x) => x.id).map((id) => WHERE[id]))]
   return (
     <div className={"town" + (scene ? " ready" : "") + (act && !flying ? " near" : "") + (flying ? " flying" : "") + (living ? " living" : "")} ref={box}>
-      <canvas ref={canvas} aria-hidden />
+      <canvas ref={canvas} aria-hidden onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(), i = flying ? scene?.lanternAt(e.clientX - b.left, e.clientY - b.top) : null; if (i != null) onLantern(i) }} />
       <div className="signs">
         {used.map((name) => {
           const first = result.tasks.find((x) => WHERE[x.id] === name) !

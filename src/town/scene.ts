@@ -8,7 +8,7 @@ import townUrl from "./assets/town.glb?url"
 import { createLanterns, type Fate } from "./lanterns"
 import { SPOT, warmth, whereIs, type Place, type Stop } from "./map"
 import { createPost } from "./post"
-import { ENDING, STAGE, type Scene as Staged } from "./stage"
+import { ENDING, RELEASE, STAGE, type Scene as Staged } from "./stage"
 
 export type Look = {
   arrival: string
@@ -22,7 +22,7 @@ export type Look = {
   car: number | null // the day the license arrives
 }
 /** What the story is showing: a surprise, what an answer turned into, or the ending. */
-export type Act = { event: EventId; pick: 0 | 1 | null } | { end: 0 | 1 } | { futures: Fate[] } | null
+export type Act = { event: EventId; pick: 0 | 1 | null } | { end: 0 | 1 } | { futures: Fate[]; near: number | null } | null
 export const FILES = [townUrl]
 
 const C = (hex: string) => new THREE.Color(hex)
@@ -215,8 +215,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   const chimneys = [[9.15, 3.35, 1.0, 1], [-10.2, 5.0, 1.2, 0.6], [-1.2, 3.6, 1.4, 0.45]] as const
   const smoke = chimneys.flatMap((c, k) => Array.from({ length: 6 }, (_, i) => { const s = new THREE.Sprite(smokeMat.clone()); scene.add(s); return { s, c, f: i / 6 + k * 0.03 } }))
 
-  const lanterns = createLanterns(scene)
-  let flight: Fate[] | null = null, after = 0, moon = 0 // after: days the last lanterns keep falling
+  const lanterns = createLanterns(scene, Math.min(8, gl.capabilities.getMaxAnisotropy()))
+  let flight: Fate[] | null = null, near: number | null = null, after = 0, moon = 0 // after: days the last lanterns keep falling
 
   // state
   let look: Look | null = null, day = 0, goal = 0, act: Act = null, living = false, entering = false, staged: Staged | null = null, stagedAt = 0, gone = false, frame = 0, clock = 0
@@ -246,7 +246,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     if (Math.abs(s.right - r) > 0.01) { s.left = -r; s.right = r; s.top = r * 0.86; s.bottom = -r * 0.86; s.near = 1; s.far = 60; s.updateProjectionMatrix() }
     sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(toSun, 28); sun.target.updateMatrixWorld()
   }
-  const stageOf = (a: Act): Staged | null => (!a || "futures" in a ? null : "end" in a ? ENDING[a.end] : a.pick === null ? STAGE[a.event].ask : STAGE[a.event].after[a.pick])
+  const stageOf = (a: Act): Staged | null => (!a ? null : "futures" in a ? RELEASE : "end" in a ? ENDING[a.end] : a.pick === null ? STAGE[a.event].ask : STAGE[a.event].after[a.pick])
   const mine = (who: Who) => { const a = ADULTS.indexOf(who), k = KIDS.indexOf(who); return a >= 0 ? a < (look?.adults.length ?? 0) : k >= 0 ? k < (look?.kids ?? 0) : true }
   const attach = (a: Actor, what: "paper" | "phone" | "case", both: boolean) => {
     const o = held[what]; o.visible = true; a.hands[both ? "R" : what === "case" ? "L" : "R"].add(o)
@@ -266,7 +266,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
         if (!a.root.visible || entering || still) { const f = still ? m.at : m.from ?? [m.at[0] - 0.5, m.at[1] + 0.12]; a.place(s.x + f[0], floor, s.z + f[1] - 0.2, m.face); a.root.visible = true }
         a.root.position.y = floor
         const left = a.walkTo(x, z, m.face, m.speed ?? 0.95, step)
-        a.play(left > 0.3 && m.do !== "carry" && !m.hold ? "idle" : m.do)
+        a.play(left > 0.3 && m.do !== "carry" && !m.hold ? "idle" : m.do === "lift" && day > 1.2 ? "gaze" : m.do)
         const near = staged.marks.find((o) => o !== m && mine(o.who) && (o.do === "talk" || o.do === "offer" || o.do === "point" || o.do === "shake"))
         a.lookTo(near && (m.do === "listen" || m.do === "worry" || m.do === "shake") ? Math.atan2(near.at[0] - m.at[0], near.at[1] - m.at[1]) : null)
         if (m.hold) attach(a, m.hold, m.do === "read" || m.do === "count")
@@ -378,9 +378,16 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       wantFov = 24; blur = living ? 0.3 : 0.42
     }
     if (flight) { // the town below, the sky above
-      const a = (tall ? -0.5 : -0.3) + (still ? 0 : Math.sin(clock * 0.12) * 0.05), fit = tall ? 41 / clamp(ratio, 0.42, 1) : Math.max(47, 88 / ratio)
-      aimTo.set(tall ? -3.4 : -0.4, tall ? 2.6 : 4.1, -0.6); eyeTo.set(Math.sin(a) * 0.95, 0.3, Math.cos(a) * 0.95).normalize().multiplyScalar(fit).add(aimTo)
-      wantFov = 24; blur = 0; ox = !tall && ratio > 1.2 ? 0.1 : 0; oy = tall ? 0.2 : 0; ease = 1.5
+      const it = one()
+      if (it !== null) { // beside one lantern
+        const p = lanterns.here[it]!, low = p.y < 0.9, close = near !== null, turn = still ? 0 : Math.sin(clock * 0.25) * 0.25
+        aimTo.set(p.x, p.y + (low ? 0.02 : 0), p.z); eyeTo.set(p.x + 0.35 + turn, p.y + (low ? 0.5 : close ? 0.16 : -0.1 + day * 0.03), p.z + (close ? 1.75 : 2.3 + day * 0.05)).sub(aimTo).multiplyScalar(tall ? 1.05 : 1).add(aimTo)
+        wantFov = tall ? 42 : 27; blur = 1; ox = !tall && ratio > 1.2 ? 0.15 : 0; oy = tall ? 0.24 : 0; ease = close ? 2.6 : 5
+      } else if (day > 0.8 || goal > 40) {
+      const a = (tall ? -0.5 : -0.3) + (still ? 0 : Math.sin(clock * 0.12) * 0.05), fit = tall ? 41 / clamp(ratio, 0.42, 1) : Math.max(54, 100 / ratio)
+      aimTo.set(tall ? -0.8 : 0, tall ? 6.9 : 6.1, -0.6); eyeTo.set(Math.sin(a) * 0.95, 0.2, Math.cos(a) * 0.95).normalize().multiplyScalar(fit).add(aimTo)
+      wantFov = 24; blur = 0; ox = !tall && ratio > 1.2 ? 0.1 : 0; oy = tall ? 0.2 : 0; ease = 1.1
+      }
     }
     const k = still || first ? 1 : 1 - Math.exp(-step * ease)
     eye.lerp(eyeTo, k); aim.lerp(aimTo, k); fov += (wantFov - fov) * k; offset.x += (ox - offset.x) * k; offset.y += (oy - offset.y) * k
@@ -393,13 +400,14 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     camera.updateMatrixWorld()
     const u = post.uniforms
     u.focus.value = dist * (staged ? 1.02 : 1); u.blur.value += ((tier === 2 ? blur : 0) - u.blur.value) * k
-    u.vignette.value = 0.16 + gloom * 0.25; u.bloom.value = 0.16 + gloom * 0.2 - moon * 0.17
+    u.vignette.value = 0.16 + gloom * 0.25; u.bloom.value = 0.16 + gloom * 0.2 - moon * 0.13
     fallUniforms.scale.value = (size.h * density) / Math.tan((fov * Math.PI) / 360)
     const close = !!staged && dist < 12
     if (close !== !wide) wide = !close
     shadowFor(close ? aim.x : -0.3, close ? aim.z - 0.6 : 0, close ? 5.2 : 14.6)
   }
 
+  const one = () => near ?? (day > 0.8 && day < 22 && goal < 40 ? lanterns.lead() : null)
   const night = () => (flight ? 0.88 : staged?.dusk || (look!.broke !== null && day >= look!.broke - 0.3) ? 1 : 0)
   const draw = (step: number) => {
     if (!look) return
@@ -412,8 +420,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     shared.time.value = still ? 0 : clock; shared.warm.value = warm; shared.wet.value = clamp(warm * 5) * clamp(1.5 - warm * 1.4) * 0.9 + 0.12; shared.wind.value = still ? 0 : 0.7 + Math.sin(clock * 0.31) * 0.4
     fallUniforms.petals.value = warm > 0.5 ? 1 : 0; fallUniforms.amount.value = warm > 0.5 ? clamp((warm - 0.75) * 1.6, 0, 0.35) : clamp(0.85 - warm * 2.4)
     moon += ((flight ? 1 : 0) - moon) * (still || first ? 1 : Math.min(1, step * 1.8))
-    after = flight && goal >= 90 ? (still ? 16 : Math.min(16, after + step * 4.5)) : 0
-    lanterns.show(!!flight); if (flight) lanterns.update(flight, day + after, still ? 0 : clock)
+    after = flight && goal >= 90 ? (still ? 20 : Math.min(20, after + step * 4)) : 0
+    lanterns.show(!!flight); if (flight) lanterns.update(flight, day + after, still ? 0 : clock, near, camera.position, one())
     light(); people(step); life(step); film(step)
     if (tier === 2 || still || turn++ % (tier ? 2 : 3) === 0) gl.shadowMap.needsUpdate = true // a phone redraws the shadows less often
     crown.castShadow = tier > 0
@@ -467,16 +475,18 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   if (!still) { addEventListener("pointermove", move, { passive: true }); frame = requestAnimationFrame(tick) }
 
   return {
-    setLook(l: Look) { look = l; again() },
+    setLook(l: Look) { look = l; lanterns.family(l.adults.length, l.kids); again() },
     setDay(d: number) { goal = d; again() },
-    setAct(a: Act, live: boolean) { act = a; living = live; flight = a && "futures" in a ? a.futures : null; const next = stageOf(a); if (next !== staged) { entering = next?.place !== staged?.place; staged = next; // a new place: everyone comes in from their own side, nobody walks through anybody
+    setAct(a: Act, live: boolean) { act = a; living = live; const fates = a && "futures" in a ? a.futures : null; if (fates && fates !== flight) { lanterns.begin(fates); after = 0; day = 0 } flight = fates; near = a && "futures" in a ? a.near : null; const next = stageOf(a); if (next !== staged) { entering = next?.place !== staged?.place; staged = next; // a new place: everyone comes in from their own side, nobody walks through anybody
       stagedAt = clock } again() },
     onFrame(f: typeof onFrame) { onFrame = f; again() },
+    /** The lantern under a finger, or null. */
+    lanternAt(x: number, y: number) { if (!flight) return null; let best = 46, found: number | null = null; lanterns.here.forEach((p, i) => { if (i >= flight!.length) return; v.copy(p).project(camera); if (v.z > 1) return; const d = Math.hypot(((v.x + 1) / 2) * size.w - x, ((1 - v.y) / 2) * size.h - y); if (d < best) { best = d; found = i } }); return found },
     info: () => ({ calls, triangles, tier, fps, density, act }),
     frame(step: number) { draw(step); onFrame(project, gloom) },
     /** For filming and testing: stops the clock, moves it by hand, draws one frame. */
     pause(on: boolean) { paused = on },
-    advance(seconds: number) { for (let i = 0; i < seconds * 20; i++) { const real = tier; if (i < seconds * 20 - 1) { clock += 0.05; warm = warmth(look!.arrival, (day = goal)); gloom += (night() - gloom) * 0.1; moon += ((flight ? 1 : 0) - moon) * 0.1; if (flight && goal >= 90) after = Math.min(16, after + 0.22); people(0.05); life(0.05); film(0.05) } tier = real } draw(0.05); onFrame(project, gloom) },
+    advance(seconds: number) { for (let i = 0; i < seconds * 20; i++) { const real = tier; if (i < seconds * 20 - 1) { clock += 0.05; warm = warmth(look!.arrival, (day = goal)); gloom += (night() - gloom) * 0.1; moon += ((flight ? 1 : 0) - moon) * 0.1; if (flight && goal >= 90) after = Math.min(20, after + 0.2); people(0.05); life(0.05); film(0.05) } tier = real } draw(0.05); onFrame(project, gloom) },
     dispose() {
       gone = true
       cancelAnimationFrame(frame)

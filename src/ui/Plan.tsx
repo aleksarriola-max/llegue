@@ -30,6 +30,7 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
   const [scrubbed, setScrubbed] = useState(false)
   const [story, setStory] = useState<StoryState | null>(null)
   const [sky, setSky] = useState<Flight | null>(null)
+  const [near, setNear] = useState<number | null>(null)
   const timer = useRef(0)
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches
 
@@ -94,13 +95,15 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
     stop(); setStory(null)
     if (bus !== byBus) setByBus(bus)
     const runs = futures({ ...asked, drives: asked.drives && !bus }, strategy, edits.nothing ? { takes: edits.takes } : edits)
-    setSky({ runs, fates: runs.map((x) => x && { at: DOOR_AT[x.id], day: x.day }), bus })
+    setSky({ runs, fates: runs.map(({ door }) => door && { at: DOOR_AT[door.id], day: door.day }), bus })
+    setNear(null)
     document.querySelector(".town")?.scrollIntoView({ block: "start" })
     if (calm) return setCursor(HORIZON)
-    setCursor(0); play(0, 125, () => true)
+    setCursor(0)
+    timer.current = window.setTimeout(() => play(0, 215, () => true), 3600) // time to see them light it
   }
   const tally = useMemo(() => { if (!sky) return undefined; const n: Partial<Record<Place, number>> = {}; for (const f of sky.fates) if (f && f.day <= cursor) n[f.at] = (n[f.at] ?? 0) + 1; return n }, [sky, cursor])
-  const act = useMemo<Act>(() => sky ? { futures: sky.fates } : !story ? null : story.over ? { end: now.doors.some((d) => d.state === "missed" && d.day <= HORIZON) ? 1 : 0 } : story.event ? { event: story.event.id, pick: null } : story.just ? { event: story.just.event.id, pick: story.just.pick } : null, [story, now, sky])
+  const act = useMemo<Act>(() => sky ? { futures: sky.fates, near } : !story ? null : story.over ? { end: now.doors.some((d) => d.state === "missed" && d.day <= HORIZON) ? 1 : 0 } : story.event ? { event: story.event.id, pick: null } : story.just ? { event: story.just.event.id, pick: story.just.pick } : null, [story, now, sky, near])
   const save = () => {
     const url = URL.createObjectURL(new Blob([calendar(profile, now, letters, lang)], { type: "text/calendar" }))
     Object.assign(document.createElement("a"), { href: url, download: "llegue.ics" }).click()
@@ -109,14 +112,14 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
 
   return (
     <>
-      <Town living={!!story || !!sky} profile={profile} result={now} day={cursor} act={act} tally={tally} lang={lang} onOpen={setOpen}>
+      <Town living={!!story || !!sky} profile={profile} result={now} day={cursor} act={act} tally={tally} onLantern={setNear} lang={lang} onOpen={setOpen}>
       <div className="intro">
         <h1>{es ? <>Nadie te explica el país. <em>LLEGUÉ te lo simula.</em></> : <>Nobody explains the country to you. <em>LLEGUÉ simulates it.</em></>}</h1>
         <p>{mine ? (es ? "Estos son tus primeros 90 días. Vívelos con sorpresas, o mueve un trámite abajo y mira qué pasa." : "These are your first 90 days. Live them with surprises, or move a step below and see what happens.")
           : es ? "Una familia inventada llega a Massachusetts el 4 de enero, con dos niños y $8,800. Decide por ellos." : "An invented family arrives in Massachusetts on January 4 with two kids and $8,800. Decide for them."}</p>
         {!story && !sky && <div className="row"><button className="main live" onClick={begin}>{es ? "Vive los 90 días" : "Live the 90 days"}</button><button onClick={() => fly(byBus)}>{es ? "Ver 200 futuros" : "See 200 futures"}</button></div>}
       </div>
-      {sky && <Sky {...{ flight: sky, cursor, lang }} canBus={asked.drives && asked.workDoc === "yes"} onFly={fly} onClose={reset} />}
+      {sky && <Sky {...{ flight: sky, cursor, lang, near, day }} onNear={setNear} onSkip={() => { clearInterval(timer.current); setCursor(HORIZON) }} canBus={asked.drives && asked.workDoc === "yes"} onFly={fly} onClose={reset} />}
       {story && <Story state={story} profile={asked} now={now} strategy={strategy} takes={edits.takes} lang={lang} day={day} onPick={pick} onGo={() => live(story, cursor)} onAgain={begin} onLeave={reset} />}
       <div className="hud">
         <b className="date">{day(cursor)}</b>

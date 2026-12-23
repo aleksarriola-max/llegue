@@ -58,8 +58,8 @@ describe("the simulator", () => {
     expect(badLuck(EXAMPLE, "fast")).toBe(badLuck(EXAMPLE, "fast"))
     expect(badLuck({ ...EXAMPLE, savings: 0 }, "fast")).toBe(0)
     const runs = futures(EXAMPLE, "fast")
-    expect(runs.filter((x) => !x).length / runs.length).toBe(badLuck(EXAMPLE, "fast"))
-    for (const x of runs) if (x) { expect(x.state).toBe("missed"); expect(x.day).toBeLessThanOrEqual(HORIZON) }
+    expect(runs.filter((x) => !x.door).length / runs.length).toBe(badLuck(EXAMPLE, "fast"))
+    for (const { door: x } of runs) if (x) { expect(x.state).toBe("missed"); expect(x.day).toBeLessThanOrEqual(HORIZON) }
   })
 })
 

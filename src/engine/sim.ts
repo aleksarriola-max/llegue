@@ -237,18 +237,21 @@ function dice(seed: number) {
   }
 }
 
-/** Runs the same plan with appointments that come early or late (0.7 to 2 times our guess). Each run is null, or the first door that closes. */
-export function futures(p: Profile, strategy: Strategy, edits: Edits = {}, runs = 200): (Door | null)[] {
+/** Runs the same plan with appointments that come early or late (0.7 to 2 times our guess). `door` is the first one that closes, `late` the errand that slipped the most. */
+export type Future = { door: Door | null; late: { id: TaskId; days: number } | null; pay: number | null }
+export function futures(p: Profile, strategy: Strategy, edits: Edits = {}, runs = 200): Future[] {
   const roll = dice(90)
   return Array.from({ length: runs }, () => {
     const takes: Edits["takes"] = {}
     for (const { id } of steps(p)) takes[id] = Math.max(1, Math.round((edits.takes?.[id] ?? GUESS[id]) * (0.7 + roll() * 1.3)))
     const r = simulate(p, strategy, { ...edits, takes }, HORIZON + 1)
-    return r.doors.find((d) => d.state === "missed" && d.day <= HORIZON) ?? null
+    let late: Future["late"] = null
+    for (const { id } of steps(p)) { const days = takes[id]! - (edits.takes?.[id] ?? GUESS[id]); if (days > (late?.days ?? 0)) late = { id, days } }
+    return { door: r.doors.find((d) => d.state === "missed" && d.day <= HORIZON) ?? null, late, pay: r.firstPay }
   })
 }
 /** The share of those runs where every deadline is met. */
-export const badLuck = (p: Profile, strategy: Strategy, edits: Edits = {}, runs = 200) => futures(p, strategy, edits, runs).filter((x) => !x).length / runs
+export const badLuck = (p: Profile, strategy: Strategy, edits: Edits = {}, runs = 200) => futures(p, strategy, edits, runs).filter((x) => !x.door).length / runs
 
 /** Most errands begun in any seven days. */
 export const busiestWeek = (r: Result) =>

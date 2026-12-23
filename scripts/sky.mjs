@@ -12,14 +12,13 @@ try {
   await page.setViewport(kind === "phone" ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1366, height: 900 })
   await page.evaluateOnNewDocument((t) => { sessionStorage.setItem("llegue-tier", t); localStorage.setItem("llegue-lang", "es") }, kind === "phone" ? "1" : "2")
   await page.goto(base); await page.waitForSelector(".town.ready", { timeout: 120000 }); await page.evaluate(() => window.llegueFilm.pause(true))
-  const fly = async (tag) => {
-    await sleep(300); await page.waitForFunction(() => document.querySelector(".sky .row"), { timeout: 60000 })
-    for (const d of [14, 50, 89, 90]) {
-      await page.evaluate((d) => { const i = document.querySelector(".hud input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, d); i.dispatchEvent(new Event("input", { bubbles: true })) }, d)
-      await sleep(200); await page.evaluate((d) => window.llegueFilm.advance(d === 90 ? 6 : 4), d); await page.screenshot({ path: `${out}/${kind}-${tag}-${d}.png` })
-    }
-    console.log(tag, await page.$eval(".sky", (e) => e.innerText.replace(/\n+/g, " | ")), await page.evaluate(() => window.llegueTown().calls))
+  const go = async (d, secs, name) => {
+    await page.evaluate((d) => { const i = document.querySelector(".hud input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, d); i.dispatchEvent(new Event("input", { bubbles: true })) }, d)
+    await sleep(150); await page.evaluate((s) => window.llegueFilm.advance(s), secs); await page.screenshot({ path: `${out}/${kind}-${name}.png` })
   }
-  await page.evaluate(() => document.querySelectorAll(".intro .row button")[1].click()); await fly("car")
-  await page.click(".sky .main"); await fly("bus")
+  await page.evaluate(() => document.querySelectorAll(".intro .row button")[1].click()); await sleep(200)
+  await page.evaluate(() => window.llegueFilm.advance(3)); await page.screenshot({ path: `${out}/${kind}-1.png` })
+  for (let d = 1; d <= 5; d++) await go(d, 0.25, "2"); for (let d = 6; d <= 15; d++) await go(d, 0.25, "3"); await go(34, 4, "4"); await go(84, 5, "5"); await go(90, 1.6, "6"); await go(90, 6, "7")
+  const near = async (text, name) => { await page.evaluate((t) => [...document.querySelectorAll(".sky button")].find((b) => b.textContent.includes(t)).click(), text); await sleep(150); await page.evaluate(() => window.llegueFilm.advance(4)); await page.screenshot({ path: `${out}/${kind}-${name}.png` }) }
+  await near("Ver uno", "8"); await near("Uno que lleg", "9"); console.log(await page.$eval(".sky", (e) => e.innerText.replace(/\n+/g, " | ")))
 } finally { await browser.close(); process.kill(-server.pid) }

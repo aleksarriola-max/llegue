@@ -8,7 +8,7 @@ type Bone = (typeof BONES)[number]
 type V3 = readonly [number, number, number]
 /** A pose is the angle of a few joints. The rest hangs naturally. `up` lifts the body, `sad` turns the smile. */
 type Pose = Partial<Record<Bone, V3>> & { up?: number; sad?: number; brow?: number }
-export type Clip = "idle" | "talk" | "listen" | "read" | "worry" | "sad" | "cheer" | "wave" | "offer" | "firm" | "point" | "shake" | "count" | "play" | "phone" | "carry"
+export type Clip = "idle" | "talk" | "listen" | "read" | "worry" | "sad" | "cheer" | "wave" | "offer" | "firm" | "point" | "shake" | "count" | "play" | "phone" | "carry" | "lift" | "gaze"
 
 const S = Math.sin
 /** Every clip is written by hand as motion over time: weight, overlap and small mistakes, so nobody moves like a machine. */
@@ -28,6 +28,8 @@ const CLIPS: Record<Clip, (t: number) => Pose> = {
   count: (t) => ({ chest: [0.08, 0, 0], head: [0.32, S(t * 0.6) * 0.1, 0], armL: [-0.55, 0, -0.1], foreL: [-1.35, 0, -0.3], armR: [-0.6 + S(t * 6) * 0.06, 0, 0.1], foreR: [-1.35 + S(t * 6) * 0.14, 0, 0.3] }),
   play: (t) => { const j = Math.max(0, S(t * 4.6)); return { up: j * 0.07, chest: [0.04, S(t * 2.3) * 0.3, 0], head: [-0.06, S(t * 2.3 + 0.6) * 0.3, S(t * 1.7) * 0.1], armL: [-0.5 - j * 1.3, 0, 0.5], armR: [-0.5 - S(t * 3.1) * 0.7, 0, -0.5], foreL: [-0.6, 0, 0], foreR: [-0.7, 0, 0], legL: [-0.35 * j, 0, 0], shinL: [0.7 * j, 0, 0], brow: -0.15 } },
   phone: (t) => ({ chest: [0.05, 0, 0], head: [0.12, S(t * 0.8) * 0.12, -0.16], armR: [-1.2, 0, -0.12], foreR: [-2.25, 0, 0.3], armL: [-0.3 + S(t * 1.7) * 0.12, 0, 0.1], foreL: [-1.1 + S(t * 2.6) * 0.3, 0, 0] }),
+  lift: (t) => ({ spine: [-0.02, 0, 0], chest: [-0.05, 0, 0], head: [-0.3 + S(t * 0.9) * 0.04, S(t * 0.7) * 0.05, 0], armL: [-1.75 + S(t * 1.4) * 0.05, 0, -0.1], armR: [-1.75 + S(t * 1.4) * 0.05, 0, 0.1], foreL: [-0.5, 0, 0], foreR: [-0.5, 0, 0], brow: -0.15, up: S(t * 1.4) * 0.004 }),
+  gaze: (t) => ({ hips: [0, S(t * 0.4) * 0.05, S(t * 0.6) * 0.02], chest: [-0.09, 0, 0], head: [-0.52 + S(t * 0.6) * 0.05, S(t * 0.33) * 0.22, S(t * 0.5) * 0.04], armL: [0.04, 0, -0.1], armR: [0.04, 0, 0.1], foreL: [-0.25, 0, 0], foreR: [-0.25, 0, 0], brow: -0.2 }),
   carry: (t) => ({ ...CLIPS.idle(t), armR: [0, 0, 0.04], foreR: [-0.04, 0, 0] }),
 }
 /** Legs roll, arms follow late, the chest turns against the hips. Faster means a longer stride and a forward lean. */
