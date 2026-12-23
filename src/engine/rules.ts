@@ -1,6 +1,6 @@
 import type { Text } from "../i18n"
 
-/** The day we looked these up, from search extracts of each page. A person still has to read every page in full. */
+/** The day we read these pages, in copies saved during December. `enroll` and `fees` were read only in extracts. */
 export const CHECKED = "2026-12-23"
 
 export type Source = { name: string; url: string }
@@ -15,10 +15,11 @@ export const SOURCES = {
   wicStatus: { name: "Massachusetts DESE, immigrant and refugee resources", url: "https://www.doe.mass.edu/ele/resources/immigrant-refugee.html" },
   bank: { name: "Consumer Financial Protection Bureau", url: "https://consumerfinance.gov/askcfpb/929/can-i-get-checking-account-without-social-security-number.html" },
   permit: { name: "Mass.gov, learner's permit documents", url: "https://www.mass.gov/doc/class-d-m-learners-permit-document-checklist/download" },
+  permitHow: { name: "Mass.gov, apply for a learner's permit", url: "https://www.mass.gov/how-to/apply-for-a-passenger-class-d-learners-permit" },
   fees: { name: "Mass.gov, standard license fees", url: "https://www.mass.gov/news/registry-of-motor-vehicles-announces-pre-registration-available-july-1-in-preparation-for-work-and-family-mobility-act-allowing-all-residents-to-apply-for-a-standard-drivers-license-regardless-of-immigration-status-0" },
   convert: { name: "Mass.gov, transfer a foreign license", url: "https://www.mass.gov/how-to/transfer-your-drivers-license-from-a-foreign-country" },
   i9: { name: "USCIS, Handbook for Employers", url: "https://uscis.gov/i-9-central/form-i-9-resources/handbook-for-employers-m-274/40-completing-section-2-employer-review-and-verification" },
-  ar11: { name: "USCIS, how to change your address", url: "https://uscis.gov/node/43677" },
+  ar11: { name: "USCIS Policy Manual, changes of address", url: "https://uscis.gov/es/node/98810" },
   deposit: { name: "Mass.gov, paying a security deposit", url: "https://www.mass.gov/info-details/learn-about-paying-a-security-deposit" },
   receipt: { name: "Mass.gov, security deposits and last month's rent", url: "https://www.mass.gov/info-details/security-deposits-and-last-months-rent" },
   legal: { name: "Mass.gov, immigration legal aid list", url: "https://www.mass.gov/doc/immigration-legal-aid-referral-list/download" },
@@ -28,6 +29,7 @@ export const SOURCES = {
 /** Numbers that come from an official page. Nothing else may be called a deadline. */
 export const OFFICIAL = {
   ssnWaitDays: 10,
+  // Two pages together: one says moving here counts as a life event, the other gives 60 days after a life event.
   healthWindowDays: 60,
   openEnrollment: { from: "2026-10-23", to: "2027-01-23" },
   i9BusinessDays: 3,
@@ -37,6 +39,7 @@ export const OFFICIAL = {
   feePermit: 30,
   feeRoadTest: 35,
   feeLicense: 50,
+  feeConvert: 115,
 } as const
 
 /** Our own guesses. The screen calls them guesses and lets the person change them. */
@@ -82,7 +85,7 @@ export const RULES: Record<TaskId, Rule> = {
     area: "papers",
     title: { es: "Número de Seguro Social", en: "Social Security number" },
     why: { es: "Es gratis. El Seguro Social recomienda esperar 10 días después de llegar, para que ya puedan ver tus datos. Si lo pediste con tu permiso de trabajo o tu visa, no lo pidas otra vez.", en: "It's free. Social Security recommends waiting 10 days after you arrive, so they can find your records. If you asked for it with your work permit or visa, don't apply again." },
-    bring: [passport, { es: "Papel que te permite trabajar", en: "Document that lets you work" }, { es: "Acta de nacimiento, si la tienes", en: "Birth certificate, if you have it" }],
+    bring: [{ es: "Pasaporte vigente, original", en: "Current passport, the original" }, { es: "Papel que te permite trabajar, original", en: "Document that lets you work, the original" }, { es: "Acta de nacimiento, si la tienes. No sirven copias", en: "Birth certificate, if you have it. Copies don't count" }],
     sources: ["ssa"],
     say: { es: "Quiero pedir un número de Seguro Social.", en: "I would like to apply for a Social Security number." },
   },
@@ -97,7 +100,7 @@ export const RULES: Record<TaskId, Rule> = {
   health: {
     area: "papers",
     title: { es: "Seguro médico", en: "Health insurance" },
-    why: { es: "Mudarte desde otro país te abre una ventana para entrar. Cuando se cierra, normalmente hay que esperar a la siguiente inscripción. Pregunta también por MassHealth.", en: "Moving here from another country opens a window to sign up. Once it closes, you usually wait for the next open enrollment. Ask about MassHealth too." },
+    why: { es: "Mudarte desde otro país te abre una ventana para entrar. Son 60 días: confírmalos con el Health Connector, porque pueden pedirte prueba. Pregunta también por MassHealth.", en: "Moving here from another country opens a window to sign up. It's 60 days: confirm it with the Health Connector, since they may ask for proof. Ask about MassHealth too." },
     bring: [{ es: "Fecha en que llegaste", en: "The date you arrived" }, { es: "Ingresos de la familia", en: "Family income" }, { es: "Papeles de migración, si los tienes", en: "Immigration papers, if you have them" }],
     sources: ["moved", "sixty", "enroll"],
     say: { es: "Me acabo de mudar a Massachusetts y quiero seguro médico.", en: "I just moved to Massachusetts and I would like health insurance." },
@@ -121,9 +124,9 @@ export const RULES: Record<TaskId, Rule> = {
   permit: {
     area: "work",
     title: { es: "Examen para aprender a manejar", en: "Learner's permit test" },
-    why: { es: "Es el primer paso de la licencia. En Massachusetts la licencia estándar no pide probar tu estatus migratorio.", en: "The first step to a license. A standard Massachusetts license doesn't ask you to prove immigration status." },
-    bring: [{ es: "Pasaporte o identificación consular", en: "Passport or consular ID" }, { es: "Otro documento de identidad de la lista", en: "Another ID from the list" }, proof, { es: "Seguro Social, o la declaración de que no tienes", en: "Social Security number, or the form that says you have none" }],
-    sources: ["permit", "fees"],
+    why: { es: "Es el primer paso de la licencia. El examen se puede hacer en español: 25 preguntas, pasas con 18. La licencia estándar no pide probar tu estatus migratorio.", en: "The first step to a license. You can take the test in Spanish: 25 questions, 18 to pass. A standard license doesn't ask you to prove immigration status." },
+    bring: [{ es: "Pasaporte o identificación consular", en: "Passport or consular ID" }, { es: "Un segundo papel: acta de nacimiento, cédula o licencia de tu país", en: "A second paper: birth certificate, national ID or license from your country" }, { es: "Traducción certificada de lo que no esté en inglés", en: "Certified translation of anything not in English" }, proof, { es: "Seguro Social, o la declaración de que no tienes", en: "Social Security number, or the form that says you have none" }],
+    sources: ["permit", "permitHow", "fees"],
     say: { es: "Tengo una cita para el permiso de aprendizaje.", en: "I have an appointment for a learner's permit." },
   },
   road: {
@@ -137,7 +140,7 @@ export const RULES: Record<TaskId, Rule> = {
   convert: {
     area: "work",
     title: { es: "Cambia tu licencia", en: "Transfer your license" },
-    why: { es: "Con licencias de algunos países se cambia sin examen escrito ni de manejo. Confirma la lista y el costo antes de ir.", en: "Licenses from some countries transfer with no written or road test. Check the list and the fee before you go." },
+    why: { es: "Con licencias de algunos países se cambia sin examen escrito ni de manejo. Cuesta $115.", en: "Licenses from some countries transfer with no written or road test. It costs $115." },
     bring: [{ es: "Tu licencia original, vigente", en: "Your original license, not expired" }, passport, proof],
     sources: ["convert"],
     say: { es: "Quiero cambiar mi licencia de otro país.", en: "I would like to transfer my foreign license." },
@@ -161,7 +164,7 @@ export const RULES: Record<TaskId, Rule> = {
   move: {
     area: "home",
     title: { es: "Múdate a tu casa", en: "Move to your own place" },
-    why: { es: "Al entrar solo te pueden cobrar el primer mes, el último, un depósito de hasta un mes y la cerradura. Te tienen que dar recibo del depósito en 30 días.", en: "To move in, they can only charge first month, last month, a deposit of up to one month, and a new lock. They must give you a deposit receipt within 30 days." },
+    why: { es: "Al entrar solo te pueden cobrar el primer mes, el último, un depósito de hasta un mes y la cerradura. En 10 días te deben dar una hoja con los daños que ya tenía la casa. Revísala y devuélvela firmada en 15 días, para que no te los cobren. En 30 días, el recibo del banco del depósito.", en: "To move in, they can only charge first month, last month, a deposit of up to one month, and a new lock. Within 10 days they must give you a list of damage already there. Check it and return it signed within 15 days, so you aren't charged for it. Within 30 days, the bank receipt for your deposit." },
     bring: [{ es: "Dinero para entrar", en: "Move-in money" }, passport],
     sources: ["deposit", "receipt"],
     say: { es: "Quiero un recibo por el depósito, por favor.", en: "I would like a receipt for the deposit, please." },

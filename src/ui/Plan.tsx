@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { calendar } from "../engine/calendar"
 import { addDays, showDate } from "../engine/dates"
 import { CHECKED, GUESS, NOTES, RULES, SOURCES, type TaskId } from "../engine/rules"
@@ -27,6 +27,8 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
   const now = useMemo(() => simulate(profile, strategy, edits), [profile, strategy, edits])
   const diff = useMemo(() => changes(base, now), [base, now])
   const day = (n: number, long = false) => showDate(addDays(asked.arrival, n), lang, long)
+  const later = useDeferredValue(edits)
+  const luck = useMemo(() => (later.nothing ? null : Math.round(badLuck(profile, strategy, later) * 200)), [profile, strategy, later])
   const touched = byBus || edits.nothing || Object.keys(edits.notBefore ?? {}).length > 0
   const licence = base.tasks.find((x) => x.id === "permit" || x.id === "convert")
 
@@ -71,6 +73,7 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
           {touched && <button className="plainbtn" onClick={reset}>{es ? "Volver al plan" : "Back to the plan"}</button>}
         </div>
         <Outcome {...{ base, now, diff, touched: !!touched, nothing: !!edits.nothing, playing, stuck, lang, day }} />
+        {luck !== null && !edits.nothing && <Luck good={luck} lang={lang} />}
         <Timeline profile={asked} base={base} now={now} letters={letters} lang={lang} playing={playing} onMove={moveTask} onOpen={setOpen} />
         <p className="small legend">{es ? "Las puertas son plazos: las que cierran se ponen rojas. Los días que tarda cada trámite son cálculos nuestros. Toca una tarjeta para cambiarlos." : "Doors are deadlines: the ones that close turn red. How long each step takes is our guess. Tap a card to change it."}</p>
       </section>
@@ -135,6 +138,17 @@ function Outcome({ base, now, diff, touched, nothing, playing, stuck, lang, day 
         </ul>
       )}
       {stuck && <p>{es ? "No puede ser antes: " : "It can't be sooner: "}{t(RULES[stuck].title, lang)} {es ? "espera a otro trámite, a un día libre o a que alcance el dinero." : "is waiting for another step, a free day or enough money."}</p>}
+    </div>
+  )
+}
+
+/** One small door for every future. The person sees what a decision does to all of them at once. */
+function Luck({ good, lang }: { good: number; lang: Lang }) {
+  const es = lang === "es"
+  return (
+    <div className="futures">
+      <p><b>{es ? `${good} de 200 futuros salen bien` : `${good} of 200 futures work out`}</b> {es ? "cuando los trámites se atrasan." : "when errands run late."}</p>
+      <div aria-hidden>{Array.from({ length: 200 }, (_, i) => <i key={i} className={i < good ? "open" : ""} />)}</div>
     </div>
   )
 }
@@ -231,7 +245,7 @@ function Detail({ id, now, takes, lang, day, onTakes, onMove, onClose }: { id: T
         <label className="takes">{es ? "¿Cuántos días te dijeron que tarda?" : "How many days did they tell you it takes?"}
           <input type="number" inputMode="numeric" min={1} max={120} value={takes} onChange={(e) => { const n = Math.round(+e.target.value); if (n >= 1 && n <= 120) onTakes(n) }} />
         </label>
-        <p className="small">{es ? "Fuente" : "Source"}: {rule.sources.map((s, i) => <span key={s}>{i > 0 && ", "}<a href={SOURCES[s].url} target="_blank" rel="noreferrer">{SOURCES[s].name}</a></span>)}. {es ? "Consultada el" : "Looked up on"} {showDate(CHECKED, lang)}. {es ? "Confírmala antes de ir." : "Check it before you go."} {es ? "Es información general, no asesoría legal." : "General information, not legal advice."}</p>
+        <p className="small">{es ? "Fuente" : "Source"}: {rule.sources.map((s, i) => <span key={s}>{i > 0 && ", "}<a href={SOURCES[s].url} target="_blank" rel="noreferrer">{SOURCES[s].name}</a></span>)}. {es ? "Leída el" : "Read on"} {showDate(CHECKED, lang)}. {es ? "Confírmala antes de ir." : "Check it before you go."} {es ? "Es información general, no asesoría legal." : "General information, not legal advice."}</p>
       </div>
     </dialog>
   )

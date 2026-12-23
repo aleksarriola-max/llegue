@@ -17,8 +17,10 @@ const NUMBERS: Record<string, number> = { three: 3, five: 5, seven: 7, ten: 10, 
 const WEEKS = /\bwithin\s+(one|two|three|four|[1-8])\s+weeks?\b/i
 const COUNTED = /\b(?:within|you have|dentro de(?: los)?|tiene)\s+(?:the\s+next\s+)?(?:([a-z]+(?:-[a-z]+)?)\s*)?\(?(\d{1,3})?\)?\s*(calendar\s+|business\s+|working\s+)?(?:days?|días?)\b/i
 
-const DUE = /\b(by|before|no later than|not later than|on or before|deadline|due|must|expires?|last day|until|respond|return|reply|renew|within|postmarked|will (?:end|stop|close)|you have \d+|antes del?|a más tardar|fecha límite|vence|dentro de)\b/i
-const MEETING = /\b(appointment|scheduled|hearing|interview|conference|please (?:come|appear|arrive)|appear|meeting|biometrics|cita|audiencia|entrevista)\b/i
+const DUE = /\b(by|before|no later than|not later than|on or before|deadline|due|must|expires?|last day|until|respond|return|reply|renew|within|postmarked|will (?:end|stop|close)|you have \d+|tiene \d+|antes del?|a más tardar|fecha límite|vence|dentro de)\b/i
+const MEETING = /\b(appointment|scheduled|hearing|interview|conference|please (?:come|appear|arrive)|appear|meeting|biometrics|will visit|visitar[áa]|cita|audiencia|entrevista)\b/i
+/** «Set for April 13, moved to April 27»: only the new date counts. */
+const MOVED = /\b(reschedul\w+|moved|changed|postponed|reprogramad[ao]|cambiad[ao])\b[^.]{0,40}\b(to|for|para)\b/i
 const OFF = /\b(cancel+ed|you missed|no longer|cancelad[ao])\b/i
 const PAST = /\b(dated|was (?:sent|mailed|received|issued)|born|date of birth|dob|since|we received|last payment|previous|service period|statement period|billing period|effective|on file)\b/i
 
@@ -142,7 +144,7 @@ export function readLetter(text: string): Reading {
     const meeting = MEETING.test(s)
     if ((DUE.test(s) || meeting) && !(PAST.test(s) && !/\b(by|no later than|on or before|before)\b/i.test(s))) {
       const days = datesIn(s, sentDay).filter((d) => sentDay === null || d > sentDay)
-      const day = days[0]
+      const day = MOVED.test(s) ? days.at(-1) : days[0]
       if (day) found.push({ day, quote: s, how: "written", meeting })
     }
   }

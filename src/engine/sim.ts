@@ -96,13 +96,14 @@ const GAP: Record<Strategy, number> = { fast: 1, safe: 4, kids: 2 }
 const FEES: Partial<Record<TaskId, number>> = {
   permit: OFFICIAL.feePermit,
   road: OFFICIAL.feeRoadTest + OFFICIAL.feeLicense,
+  convert: OFFICIAL.feeConvert,
 }
 
 /**
  * Lives the days one by one. An adult can begin one errand at a time, a step waits for the
  * steps before it, and money moves on the day it would really move.
  */
-export function simulate(p: Profile, strategy: Strategy = "fast", edits: Edits = {}): Result {
+export function simulate(p: Profile, strategy: Strategy = "fast", edits: Edits = {}, until = FAR): Result {
   const plan = steps(p)
   const tasks = new Map<TaskId, Placed>(plan.map((s) => [s.id, { ...s, start: null, finish: null }]))
   const free = [0, 0]
@@ -116,7 +117,7 @@ export function simulate(p: Profile, strategy: Strategy = "fast", edits: Edits =
   const jobStart = () => tasks.get("job")?.finish ?? null
   const firstPay = () => (jobStart() === null ? null : jobStart()! + GUESS.firstPayAfter)
 
-  for (let day = 0; day <= FAR; day++) {
+  for (let day = 0; day <= until; day++) {
     const date = addDays(p.arrival, day)
     const paid = firstPay()
     if (paid !== null && day >= paid && (day - paid) % 14 === 0) balance += (p.pay * 12) / 26
@@ -230,7 +231,7 @@ export function badLuck(p: Profile, strategy: Strategy, edits: Edits = {}, runs 
   for (let i = 0; i < runs; i++) {
     const takes: Edits["takes"] = {}
     for (const { id } of steps(p)) takes[id] = Math.max(1, Math.round((edits.takes?.[id] ?? GUESS[id]) * (0.7 + roll() * 1.3)))
-    const r = simulate(p, strategy, { ...edits, takes })
+    const r = simulate(p, strategy, { ...edits, takes }, HORIZON + 1)
     if (!r.doors.some((d) => d.state === "missed" && d.day <= HORIZON)) fine++
   }
   return fine / runs

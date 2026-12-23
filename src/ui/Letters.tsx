@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import { showDate } from "../engine/dates"
 import { t, type Lang } from "../i18n"
+import { LAST_TEST } from "../letters/score"
 import { readLetter, type Reading } from "../letters/read"
 import { Say } from "./speech"
 import type { Letter } from "./store"
@@ -63,7 +64,7 @@ export function Letters({ lang, letters, onAdd, onRemove }: { lang: Lang; letter
                 <button className="main" disabled={!!added} onClick={() => onAdd({ day: reading.deadline!.day, title: t(reading.lines[0], lang) })}>{added ? (es ? "Ya está en tu plan" : "It's in your plan") : es ? "Poner la fecha en mi plan" : "Add the date to my plan"}</button>
               </>}
               {reading.help && <p className="legal">{t(reading.help, lang)} <a href="#/ayuda">{es ? "Ver a quién llamar" : "See who to call"}</a></p>}
-              <p className="small">{es ? "En nuestra última prueba encontró bien la fecha en 11 de 15 cartas nuevas. Compara siempre con la carta." : "In our last test it found the right date in 11 of 15 new letters. Always compare with the letter."}</p>
+              <p className="small">{es ? `En nuestra última prueba encontró bien la fecha en ${LAST_TEST.right} de ${LAST_TEST.of} cartas nuevas. Compara siempre con la carta.` : `In our last test it found the right date in ${LAST_TEST.right} of ${LAST_TEST.of} new letters. Always compare with the letter.`}</p>
             </div>
           )}
           {letters.length > 0 && <><h2>{es ? "Cartas en tu plan" : "Letters in your plan"}</h2><ul className="mine">{letters.map((l, i) => <li key={i}><span><b>{showDate(l.day, lang)}</b> {l.title}</span><button onClick={() => onRemove(i)}>{es ? "Quitar" : "Remove"}</button></li>)}</ul></>}

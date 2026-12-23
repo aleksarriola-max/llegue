@@ -103,6 +103,11 @@ footer { padding: 1.5rem max(1rem, calc(50vw - 640px)); border-top: 1px solid va
 .outcome .chain { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .75rem; }
 .chain li { white-space: nowrap; background: #fff; border-radius: 8px; padding: .3rem .65rem; }
 .chain s { color: var(--soft); margin: 0 .2rem; }
+.futures { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.25rem; padding: .4rem 1rem .8rem; }
+.futures p { margin: 0; flex: 0 1 15rem; line-height: 1.25; } .futures b { display: block; font: 750 1.2rem var(--head); }
+.futures div { display: flex; flex-wrap: wrap; gap: 3px; flex: 1 1 18rem; }
+.futures i { width: 6px; height: 11px; border-radius: 1px; background: var(--red); transition: background .25s; }
+.futures .open { background: var(--gold); box-shadow: 0 0 0 1px var(--ink); }
 .legend { margin: .75rem 0 0; max-width: none; }
 
 .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-top: 1rem; }
