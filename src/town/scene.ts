@@ -468,7 +468,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     again()
   }
   const again = () => { if (still && look) { draw(0.016); onFrame(project, gloom) } }
-  const seeSize = new ResizeObserver(resize), seeView = new IntersectionObserver(([e]) => { visible = e!.isIntersecting })
+  const seeSize = new ResizeObserver(resize), seeView = new IntersectionObserver((seen) => { visible = seen.at(-1)!.isIntersecting })
   seeSize.observe(canvas.parentElement!); seeView.observe(canvas)
   const move = (e: PointerEvent) => { if (e.pointerType === "mouse") { pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = (e.clientY / innerHeight) * 2 - 1 } }
   setTier(tier)
@@ -477,7 +477,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
   return {
     setLook(l: Look) { look = l; lanterns.family(l.adults.length, l.kids); again() },
     setDay(d: number) { goal = d; again() },
-    setAct(a: Act, live: boolean) { act = a; living = live; const fates = a && "futures" in a ? a.futures : null; if (fates && fates !== flight) { lanterns.begin(fates); after = 0; day = 0 } flight = fates; near = a && "futures" in a ? a.near : null; const next = stageOf(a); if (next !== staged) { entering = next?.place !== staged?.place; staged = next; // a new place: everyone comes in from their own side, nobody walks through anybody
+    setAct(a: Act, live: boolean) { if (a) visible = true; act = a; living = live; const fates = a && "futures" in a ? a.futures : null; if (fates && fates !== flight) { lanterns.begin(fates); after = 0; day = 0 } flight = fates; near = a && "futures" in a ? a.near : null; const next = stageOf(a); if (next !== staged) { entering = next?.place !== staged?.place; staged = next; // a new place: everyone comes in from their own side, nobody walks through anybody
       stagedAt = clock } again() },
     onFrame(f: typeof onFrame) { onFrame = f; again() },
     /** The lantern under a finger, or null. */
