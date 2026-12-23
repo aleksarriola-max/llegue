@@ -388,7 +388,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
       const middle = p4.set(HOMEWARD.x + (tall ? last * 0.56 : last * 0.55), tall ? 1.1 : 0.85, HOMEWARD.z)
       if (run) middle.lerp(row.focus, 0.72); else if (end) middle.set(HOMEWARD.x + (tall ? 0.1 : 0.9), staged === ROW[2] ? 0.85 : 1.2, HOMEWARD.z + 0.6)
       const far = end ? (tall ? 11 : staged === ROW[2] ? 8.6 : 9.6) : run ? (tall ? 12.5 : 9.6) : (tall ? 10.5 + last * 1.05 : 7.6 + last * 0.86), lift = end ? 0.31 : run ? 0.25 : 0.3
-      aimTo.copy(middle); eyeTo.set(Math.sin(a) * Math.cos(lift), Math.sin(lift), Math.cos(a) * Math.cos(lift)).multiplyScalar(far).add(aimTo)
+      aimTo.copy(middle); eyeTo.set(Math.sin(a) * Math.cos(lift), Math.sin(lift), Math.cos(a) * Math.cos(lift)).multiplyScalar(far * (tall ? 1 : clamp(1.72 / ratio, 1, 1.5))).add(aimTo)
       wantFov = tall ? 40 : 29; blur = end ? 0.8 : 0.45; ox = !tall && ratio > 1.2 ? 0.17 : 0; oy = tall ? (run ? 0.12 : 0.19) : 0; ease = run ? 2.6 : 1.7
     }
     const k = still || first ? 1 : 1 - Math.exp(-step * ease)
@@ -404,7 +404,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     u.focus.value = dist * (staged ? 1.02 : 1); u.blur.value += ((tier === 2 ? blur : 0) - u.blur.value) * k
     u.vignette.value = 0.16 + gloom * 0.25; u.bloom.value = 0.16 + gloom * 0.2
     fallUniforms.scale.value = (size.h * density) / Math.tan((fov * Math.PI) / 360)
-    const close = !!staged && dist < 17
+    const close = !!staged && dist < (row.active ? 40 : 12)
     if (close !== !wide) wide = !close
     shadowFor(close ? aim.x : -0.3, close ? aim.z - 0.6 : 0, close ? (row.active ? 9.5 : 5.2) : 14.6)
   }

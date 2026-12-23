@@ -1,4 +1,4 @@
-// Stills of the row of doors: node scripts/doors.mjs desk|phone
+// Stills of the row of doors: node scripts/doors.mjs desk|phone|square
 import { spawn } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import puppeteer from "puppeteer-core"
@@ -9,7 +9,7 @@ for (let i = 0; i < 40; i++) { try { await fetch(base); break } catch { await sl
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", protocolTimeout: 600000, args: ["--no-sandbox", "--lang=es", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] })
 try {
   const page = await browser.newPage(); page.on("pageerror", (e) => console.log("ERROR", e.message)); page.on("console", (m) => m.type() === "error" && console.log(m.text().slice(0, 900)))
-  await page.setViewport(kind === "phone" ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1366, height: 900 })
+  await page.setViewport(kind === "phone" ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: kind === "square" ? 980 : 1366, height: 900 })
   await page.evaluateOnNewDocument((t) => { sessionStorage.setItem("llegue-tier", t); localStorage.setItem("llegue-lang", "es"); const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.llegueFilm?.pause(true), raf(f)) }, kind === "phone" ? "1" : "2")
   await page.goto(base); await page.waitForSelector(".town.ready", { timeout: 120000 }); await page.evaluate(() => window.llegueFilm.pause(true))
   let n = 0
