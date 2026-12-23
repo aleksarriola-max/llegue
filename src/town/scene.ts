@@ -446,7 +446,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, parts: Ma
     if (gone) return
     frame = requestAnimationFrame(tick)
     if (!visible || paused) { last = time; frames = slow = 0; wait = 0.5; return }
-    const took = (time - last) / 1000 || 0.016, step = Math.min(0.12, took)
+    const took = (time - last) / 1000 || 0.016, step = took > 0.7 ? 2 : Math.min(0.12, took) // back from another tab: catch up at once
     last = time
     draw(step)
     onFrame(project, gloom)
