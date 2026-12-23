@@ -10,14 +10,18 @@ Built for [Amplify Your Ideas](https://builder.aws.com/build/hackathons/f6996585
 
 1. Drag **Permit** three weeks to the right, or press *wait 3 weeks for the license*. The job moves, the first pay moves, and the April 1 rent comes up **$785 short**.
 2. Press *do nothing* and watch the doors close.
-3. Press *find a job without driving*. Every door stays open.
+3. Press *find a job without driving*. Next to the result, the 200 small doors go from 15 open to 200.
 4. Open **Letters** and pick one. It gives you the date, and the sentence it came from.
 
 ## Why
 
+In a [2021 national survey](https://digirepo.nlm.nih.gov/pdfdownload/nlm:nlmuid-9918591682806676-pdf), the Urban Institute reported that 37% of adults in immigrant families with children had trouble working out whether they qualified for help, and 30% had trouble with the documents or paperwork.
+
 People who arrive get lists. A list doesn't tell you that waiting on a license costs you April's rent. The rules are public, but they're spread over many offices, mostly in English, and nobody shows how one step holds up the next.
 
 The example family, with nothing going wrong, makes every deadline. Then we ran it 200 times with errands that take from a bit less to twice as long: it made every deadline in **15 of 200**. With a job they can reach without driving, at the same pay, **200 of 200**. That's the kind of thing a list can't tell you.
+
+We looked for others before building. The ones we found, such as [HowToNYC](https://emoticon.mouse.org/2025/howtonyc), [ArrivalMate](https://devpost.com/software/arrivalmate) and [NovAI](https://devpost.com/software/novai), give newcomers a checklist or a guide. We didn't find one that shows what a delay costs.
 
 ## What it does
 
@@ -35,23 +39,34 @@ From [eval/REPORT.md](eval/REPORT.md), made by `npm run eval`:
 
 - **20 of 20** invented families got the right steps, order and health insurance deadline.
 - **10 of 10** decisions closed the right door on the right day.
-- **11 of 15** new letters gave the right date, with the reader finished and untouched. On 3 it said it found no date. On 1 it showed a wrong one.
+- **12 of 15** new letters gave the right date, with the reader finished and untouched. On the other 3 it said it found no date. It never showed a wrong one. Two earlier sets got 11 of 20 and 11 of 15 on the first try, and we kept those results too.
 
 We wrote both the tests and the program. **No newly arrived family has used LLEGUÉ yet.**
 
 ## What's a rule and what's a guess
 
-Deadlines come only from official pages, kept with their links in [`src/engine/rules.ts`](src/engine/rules.ts) and looked up on December 23, 2026. We worked from search extracts of those pages, so a person still has to read each one in full. How long an errand takes is our guess: the screen says so and lets you change it.
+Deadlines come only from official pages, kept with their links in [`src/engine/rules.ts`](src/engine/rules.ts) and read on December 23, 2026, in copies saved that month. Two were read only in extracts: the open enrollment news and the license fees. No lawyer or caseworker has reviewed them yet. How long an errand takes is our guess: the screen says so and lets you change it.
 
-Looking the rules up again paid off:
+Reading the rules in full paid off:
 
 - Men 18 to 25 no longer register themselves with Selective Service. That changed on **December 18, 2026**. Many guides still say 30 days.
+- A landlord must give you a list of existing damage within 10 days, and you have 15 to return it. Miss that and you may pay for someone else's broken window.
 - You don't need a Social Security number to open a bank account. Our own first plan had that wrong.
 - Several universities say you have 30 days to get a license. We didn't find that on Mass.gov, so it isn't a deadline here.
 
 ## How it's built
 
-React and TypeScript on **AWS Amplify Gen 3**, following the `aws-amplify` skill ([how we used it](docs/AGENT_TOOLKIT.md)). There's no server and no database. Letters are read by [Tesseract](https://github.com/naptha/tesseract.js) inside the browser. No language model is involved: plain code decides, so the same answers always give the same plan.
+```mermaid
+flowchart LR
+  A[Six questions, typed or spoken] --> S[Simulator, day by day]
+  R[Rules with official links] --> S
+  L[Photo of a letter] --> T[Text, read on the phone] --> D[Date and its sentence] --> S
+  S --> P[90 days, doors and money]
+  S --> F[200 unlucky futures]
+  P --> C[Phone calendar]
+```
+
+React and TypeScript, set up for **AWS Amplify Gen 3**, following the `aws-amplify` skill ([how we used it](docs/AGENT_TOOLKIT.md)). It isn't deployed yet. There's no server and no database, and after the first visit it opens without a signal. Letters are read by [Tesseract](https://github.com/naptha/tesseract.js) inside the browser. No language model is involved: plain code decides, so the same answers always give the same plan.
 
 The browser's own speech service may send audio to its maker. The screen says so, and you can always type.
 

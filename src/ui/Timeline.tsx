@@ -14,15 +14,18 @@ const SHORT: Record<string, Text> = {
   ar11: { es: "Nueva dirección", en: "New address" }, rent: { es: "Renta", en: "Rent" }, letter: { es: "Carta", en: "Letter" },
 }
 
-/** Puts each card in the first row where it fits. The base plan decides, so cards slide sideways and never jump. */
+/** The steps that lead to pay go on top. The base plan decides the rows, so cards slide sideways and never jump. */
 function rows(tasks: Placed[], dayW: number) {
-  const ends: number[] = []
+  const ends: [number, number][][] = []
   const at = new Map<TaskId, number>()
-  for (const x of [...tasks].sort((a, b) => (a.start ?? 0) - (b.start ?? 0))) {
+  const path: TaskId[] = ["address", "permit", "convert", "road", "job", "i9"]
+  const rank = (x: Placed) => (path.includes(x.id) ? 0 : 1000) + (x.start ?? 0)
+  for (const x of [...tasks].sort((a, b) => rank(a) - rank(b))) {
     const left = (x.start ?? 0) * dayW
-    let row = ends.findIndex((end) => end + 10 <= left)
-    if (row < 0) row = ends.length
-    ends[row] = left + Math.max(CARD, ((x.finish ?? 0) - (x.start ?? 0)) * dayW)
+    const right = left + Math.max(CARD, ((x.finish ?? 0) - (x.start ?? 0)) * dayW)
+    let row = ends.findIndex((taken) => taken.every(([a, b]) => right + 10 <= a || left >= b + 10))
+    if (row < 0) row = ends.push([]) - 1
+    ends[row]!.push([left, right])
     at.set(x.id, row)
   }
   return { at, count: ends.length }

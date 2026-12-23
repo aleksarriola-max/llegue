@@ -72,8 +72,10 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
           <button className="danger" aria-pressed={!!edits.nothing} onClick={nothing}>{es ? "no hago nada?" : "do nothing?"}</button>
           {touched && <button className="plainbtn" onClick={reset}>{es ? "Volver al plan" : "Back to the plan"}</button>}
         </div>
+        <div className="result">
         <Outcome {...{ base, now, diff, touched: !!touched, nothing: !!edits.nothing, playing, stuck, lang, day }} />
         {luck !== null && !edits.nothing && <Luck good={luck} lang={lang} />}
+        </div>
         <Timeline profile={asked} base={base} now={now} letters={letters} lang={lang} playing={playing} onMove={moveTask} onOpen={setOpen} />
         <p className="small legend">{es ? "Las puertas son plazos: las que cierran se ponen rojas. Los días que tarda cada trámite son cálculos nuestros. Toca una tarjeta para cambiarlos." : "Doors are deadlines: the ones that close turn red. How long each step takes is our guess. Tap a card to change it."}</p>
       </section>
@@ -130,7 +132,7 @@ function Outcome({ base, now, diff, touched, nothing, playing, stuck, lang, day 
   const pushed = diff.moved.filter((m) => m.from !== null && m.to !== null)
   return (
     <div className={"outcome" + (diff.newlyMissed.length ? " bad" : "")} aria-live="polite">
-      <h2>{diff.newlyMissed.length ? doorLine(diff.newlyMissed[0]!) : same ? (es ? "Eso no cambia nada" : "That changes nothing") : gone.length ? doorLine(gone[0]!) : es ? "Aun así llegan a todos los plazos" : "They still make every deadline"}</h2>
+      <h2>{diff.newlyMissed.length ? doorLine(diff.newlyMissed[0]!) : same ? (es ? "Eso no cambia nada" : "That changes nothing") : gone.length ? doorLine(gone[0]!) : now.settled !== null && (base.settled === null || now.settled < base.settled) ? (es ? `Lo básico queda listo antes, el ${day(now.settled)}` : `The basics are done sooner, by ${day(now.settled)}`) : es ? "Aun así llegan a todos los plazos" : "They still make every deadline"}</h2>
       {diff.newlyMissed.length > 1 && <ul>{diff.newlyMissed.slice(1).map((d) => <li key={d.id + d.day}>{doorLine(d)}</li>)}</ul>}
       {pushed.length > 0 && (
         <ul className="chain" aria-label={es ? "Lo que se movió" : "What moved"}>

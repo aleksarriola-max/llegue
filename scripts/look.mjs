@@ -11,12 +11,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 for (let i = 0; i < 40; i++) { try { await fetch(base); break } catch { await sleep(250) } }
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", args: ["--no-sandbox", "--lang=es"] })
 const problems = []
+let offline = false
 const check = (name, ok) => { console.log(ok ? "ok  " : "FAIL", name); if (!ok) problems.push(name) }
 try {
   for (const [name, w, h] of [["desk", 1366, 900], ["phone", 390, 844]]) {
     const page = await browser.newPage()
     page.on("pageerror", (e) => check("page error: " + e.message, false))
-    page.on("console", (m) => m.type() === "error" && check("console: " + m.text(), false))
+    page.on("console", (m) => m.type() === "error" && !(offline && /favicon|sw\.js/.test(m.location().url ?? "")) && check("console: " + m.text() + " " + m.location().url, false))
     await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, hasTouch: name === "phone", isMobile: name === "phone" })
     await page.evaluateOnNewDocument(() => { if (!localStorage.getItem("llegue-lang")) localStorage.setItem("llegue-lang", "es") })
     const shot = (n, fullPage = false) => page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage })
@@ -39,6 +40,9 @@ try {
     } else {
       await page.click(".choices button"); await sleep(300); check("the first choice loses the rent", /faltan \$785/.test(await text())); await shot("2-choice")
     }
+    const luck = async () => { await sleep(500); return Number((await page.$eval(".futures b", (e) => e.textContent)).split(" ")[0]) }
+    await page.click(".choices .plainbtn"); const before = await luck()
+    await page.click(".choices button:nth-of-type(2)"); check(`the 200 futures answer the decision: ${before} to ${await luck()}`, before < 40 && (await luck()) === 200); await shot("2-bus")
     await page.click(".choices .danger"); await sleep(6900); await shot("3-nothing-week9"); await sleep(3600); await shot("4-nothing-end")
     check("doing nothing closes health", /seguro médico/.test(await text()))
     await page.click(".plainbtn"); await sleep(100)
@@ -61,6 +65,10 @@ try {
     await page.type("textarea", "I need your passport and a proof of address"); await page.type(".two input", "¿Qué necesito para la licencia?"); await page.keyboard.press("Enter"); await sleep(200)
     await shot("8-office", true); await audit("office")
     await page.goto(base + "#/ayuda"); await sleep(300); await shot("9-help"); await audit("help")
+    if (name === "phone") {
+      await page.goto(base); await sleep(1500); offline = true; await page.setOfflineMode(true); await page.reload(); await sleep(500)
+      check("opens with no signal", (await page.$$(".card")).length > 5); await page.setOfflineMode(false)
+    }
     await page.close()
   }
 } finally { await browser.close(); process.kill(-server.pid) }

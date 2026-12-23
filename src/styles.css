@@ -96,16 +96,18 @@ footer { padding: 1.5rem max(1rem, calc(50vw - 640px)); border-top: 1px solid va
 .cashlabel { position: sticky; left: 8px; bottom: 6px; display: inline-block; margin-top: -34px; font-size: .92rem; font-weight: 700; background: #ffffffd9; padding: 1px 6px; border-radius: 4px; transform: translateY(-10px); }
 .hand { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--red); z-index: 3; }
 .hand b { position: absolute; top: 0; left: 0; background: var(--red); color: #fff; font-style: normal; font-size: .9rem; padding: 1px 7px; white-space: nowrap; }
-.outcome { margin-bottom: .5rem; padding: .8rem 1rem; border-radius: 12px; background: var(--wall); min-height: 7.6rem; }
+.result { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem 1rem; margin-bottom: .5rem; }
+.result:has(.futures) { grid-template-columns: minmax(0, 1fr) 23rem; }
+.outcome { padding: .8rem 1rem; border-radius: 12px; background: var(--wall); min-height: 7.6rem; }
 .outcome.bad { background: var(--redwash); }
 .outcome.bad h2 { color: var(--red); }
 .outcome ul, .outcome ol { margin-top: .5rem; display: grid; gap: .3rem; }
 .outcome .chain { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .75rem; }
 .chain li { white-space: nowrap; background: #fff; border-radius: 8px; padding: .3rem .65rem; }
 .chain s { color: var(--soft); margin: 0 .2rem; }
-.futures { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.25rem; padding: .4rem 1rem .8rem; }
-.futures p { margin: 0; flex: 0 1 15rem; line-height: 1.25; } .futures b { display: block; font: 750 1.2rem var(--head); }
-.futures div { display: flex; flex-wrap: wrap; gap: 3px; flex: 1 1 18rem; }
+.futures { align-self: center; }
+.futures p { margin: 0 0 .5rem; line-height: 1.25; } .futures b { display: block; font: 750 1.2rem var(--head); }
+.futures div { display: flex; flex-wrap: wrap; gap: 3px; }
 .futures i { width: 6px; height: 11px; border-radius: 1px; background: var(--red); transition: background .25s; }
 .futures .open { background: var(--gold); box-shadow: 0 0 0 1px var(--ink); }
 .legend { margin: .75rem 0 0; max-width: none; }
@@ -175,6 +177,7 @@ blockquote { margin: 0 0 1rem; padding: .6rem .9rem; background: #fff3d1; border
   nav { order: 3; width: 100%; justify-content: space-between; margin: 0; } nav a { padding: .6rem .2rem; }
   main { padding: 0 .75rem; } .sim { padding: .75rem; }
   .intro { margin: 1.1rem 0 .9rem !important; } .intro p { font-size: 1.05rem; }
+  .result:has(.futures) { grid-template-columns: minmax(0, 1fr); }
   .plans, .two { grid-template-columns: 1fr; }
   .places { grid-template-columns: 1fr; }
   .chain li { font-size: .95rem; padding: .2rem .5rem; }

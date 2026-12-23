@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 import { LETTERS } from "../eval/letters"
 import { HARD } from "../eval/letters-hard"
 import { LAST } from "../eval/letters-last"
+import { NEW } from "../eval/letters-new"
+import { LAST_TEST } from "../src/letters/score"
 import { scoreDecisions, scoreLetters, scoreProfiles } from "../eval/score"
 import { EXAMPLE, simulate } from "../src/engine/sim"
 import { readLetter } from "../src/letters/read"
@@ -14,8 +16,10 @@ describe("what we publish stays true", () => {
     expect(scoreProfiles().filter((x) => x.wrong.length)).toEqual([])
     expect(scoreDecisions().filter((x) => !x.ok)).toEqual([])
   })
-  it("letters: 30, 20 and 11 of the last 15", () => {
-    expect([LETTERS, HARD, LAST].map((s) => scoreLetters(s).days)).toEqual([30, 20, 11])
+  it("the letter score on the screen is the one we measured", () => {
+    expect([LETTERS, HARD, LAST].map((s) => scoreLetters(s).days)).toEqual([30, 20, 14])
+    expect(LAST_TEST).toEqual({ right: scoreLetters(NEW).days, of: NEW.length })
+    expect(scoreLetters(NEW).wrong).toBe(0)
   })
 })
 describe("letters", () => {
@@ -27,6 +31,12 @@ describe("letters", () => {
   })
   it("survives empty, long and odd text", () => {
     for (const s of ["", "a".repeat(50_000), "99/99/2027 by 13/45/2027", "<script>alert(1)</script> by"]) expect(readLetter(s).deadline).toBeNull()
+  })
+})
+describe("moved dates", () => {
+  it("uses the new court date, not the old one", () => {
+    for (const s of ["The hearing set for April 13, 2027 has been rescheduled to April 27, 2027.", "Your interview on June 1, 2027 has been moved to June 22, 2027."])
+      expect(readLetter("USCIS\nMarch 1, 2027\n" + s).deadline!.day).toMatch(/04-27|06-22/)
   })
 })
 describe("speech", () => {

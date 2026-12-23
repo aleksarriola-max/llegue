@@ -1,6 +1,6 @@
 # What we measured
 
-Made by `npm run eval`. Sources looked up on 2026-12-23, from search extracts. Every family and letter here is invented, and the same team wrote the tests and the program. No newcomer has tried LLEGUÉ yet.
+Made by `npm run eval`. Sources read on 2026-12-23. Every family and letter here is invented, and the same team wrote the tests and the program. No newcomer has tried LLEGUÉ yet.
 
 | What | Result |
 | --- | --- |
@@ -9,30 +9,32 @@ Made by `npm run eval`. Sources looked up on 2026-12-23, from search extracts. E
 | Letter deadlines, first 30 letters | 30 of 30 |
 | Letter deadlines, 20 harder letters, **first try** | 11 of 20 |
 | The same 20 after repairs | 20 of 20 |
-| **Letter deadlines, last 15 letters, reader untouched** | **11 of 15** |
-| Letter topic, all 65 letters | 65 of 65 |
+| Letter deadlines, 15 more, **first try** | 11 of 15 |
+| The same 15 after repairs | 14 of 15 |
+| **Letter deadlines, newest 15 letters, reader untouched** | **12 of 15** |
+| Letter topic, all 80 letters | 80 of 80 |
 
-The last 15 are the number to trust: they were written after the reader was finished and it wasn't changed for them. Of the 4 it got wrong, 3 said "I found no deadline" and 1 showed a wrong date.
+The newest 15 are the number to trust: they were written after the reader was finished and it wasn't changed for them. Of the 3 it got wrong, 3 said "I found no deadline" and 0 showed a wrong date.
 
-## Last 15 letters
+## Newest 15 letters
 
 | Letter | Right answer | LLEGUÉ said |
 | --- | --- | --- |
-| camp form | 2027-05-07 | 2027-05-07 |
-| hospital aid | 2027-04-14 | 2027-04-14 |
-| lease end | 2027-06-15 | 2027-06-15 |
-| visit window | 2027-03-05 | no deadline ✗ |
-| spanish health | 2027-03-30 | no deadline ✗ |
-| eoir move | 2027-04-27 | 2027-04-13 ✗ |
-| wic food | 2027-02-28 | 2027-02-28 |
-| photo date | 2027-05-01 | 2027-05-01 |
-| last day to sue | 2027-04-12 | 2027-04-12 |
-| deadline passed | no deadline | no deadline |
-| survey | no deadline | no deadline |
-| two weeks | 2027-05-25 | 2027-05-25 |
-| payment plan | 2027-03-15 | no deadline ✗ |
-| bring back | 2027-04-19 | 2027-04-19 |
-| start of school | 2027-09-02 | 2027-09-02 |
+| clinic bill help | 2027-06-04 | 2027-06-04 |
+| court online | 2027-07-08 | 2027-07-08 |
+| moved interview | 2027-06-22 | 2027-06-22 |
+| snap report | 2027-07-10 | 2027-07-10 |
+| masshealth decision | 2027-08-09 | 2027-08-09 |
+| spanish school | 2027-05-14 | no deadline ✗ |
+| spanish rent | 2027-07-01 | 2027-07-01 |
+| heat help | 2027-04-30 | 2027-04-30 |
+| rmv card | no deadline | no deadline |
+| ssa call | 2027-05-19 | no deadline ✗ |
+| vaccine clinic | no deadline | no deadline |
+| lease renewal | 2027-07-15 | 2027-07-15 |
+| court answer | 2027-06-21 | 2027-06-21 |
+| wic change | 2027-05-27 | no deadline ✗ |
+| water works | no deadline | no deadline |
 
 ## Families
 
