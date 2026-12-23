@@ -5,8 +5,8 @@ export function keepOffline() {
     try {
       await navigator.serviceWorker.register("/sw.js")
       await document.fonts.ready
-      await import("./town/scene")
-      const files = [...new Set(performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.startsWith(location.origin + "/assets/")))]
+      const { FILES } = await import("./town/scene")
+      const files = [...new Set([...FILES.map((f) => new URL(f, location.href).href), ...performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.startsWith(location.origin + "/assets/"))])]
       const cache = await caches.open("llegue")
       await cache.addAll(["/", ...files])
       for (const old of await cache.keys()) if (old.url.includes("/assets/") && !files.includes(old.url)) await cache.delete(old)

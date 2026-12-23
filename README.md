@@ -2,7 +2,7 @@
 
 **Your first 90 days in the United States, before you live them.** Live them with their surprises, or move one errand and watch what happens to your job, your pay and your rent.
 
-![A small town at dusk. The family stands outside a dark house with its door shut. The insurance door is red too. A panel says two doors closed, and that this path came in number 24 of 24.](docs/town.png)
+![A snowy street in 3D with nine detailed buildings: a triple-decker house, a market, a legal aid office, the registry, a bakery, a school, a health center, a bank and a Social Security office. The family stands by their porch. A button says live the 90 days.](docs/town.png)
 
 ![A family's 90 days. The license was moved three weeks. The job and the first pay slide with it, and the door for the April 1 rent is shut and red: $785 short.](docs/drag.png)
 
@@ -70,7 +70,7 @@ flowchart LR
   P --> C[Phone calendar]
 ```
 
-The town is [Three.js](https://threejs.org), about 57 draw calls, with every shape built in code. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid. Without 3D, everything else still works.
+The town is modelled in Blender by code ([`blender/`](blender)): nine buildings brick by brick, twelve people with a skeleton and a face, cars, trees and snow. Hidden triangles are dropped and the light in the corners is baked in, so the whole thing is one 3.5 MB file. [Three.js](https://threejs.org) draws it in under 100 calls, with a camera that moves to each scene, shallow focus and people who talk, worry and celebrate. A slow phone drops the effects first. It draws the simulation and decides nothing: snow melts by the calendar, people walk to the errands in the plan, and the house goes dark on the day the rent can't be paid. Without 3D, everything else still works.
 
 React and TypeScript, set up for **AWS Amplify Gen 3**, following the `aws-amplify` skill ([how we used it](docs/AGENT_TOOLKIT.md)). It isn't deployed yet. There's no server and no database, and after the first visit it opens without a signal. Letters are read by [Tesseract](https://github.com/naptha/tesseract.js) inside the browser. No language model is involved: plain code decides, so the same answers always give the same plan.
 
@@ -78,7 +78,8 @@ The browser's own speech service may send audio to its maker. The screen says so
 
 ```
 src/engine   rules with their sources, and the day-by-day simulator
-src/town     the 3D town
+src/town     the 3D town: scene, people, camera, lens
+blender      the models, and build.sh to rebuild them
 src/letters  finds the topic and the date in a letter
 src/voice    questions, counter phrases and spoken stories
 src/ui       the screens

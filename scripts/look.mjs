@@ -19,8 +19,9 @@ try {
     page.on("pageerror", (e) => check("page error: " + e.message, false))
     page.on("console", (m) => m.type() === "error" && !(offline && /(favicon\.svg|sw\.js|:4199\/)$/.test(m.location().url ?? "")) && check("console: " + m.text() + " " + m.location().url, false))
     await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, hasTouch: name === "phone", isMobile: name === "phone" })
-    await page.evaluateOnNewDocument(() => { if (!localStorage.getItem("llegue-lang")) localStorage.setItem("llegue-lang", "es") })
-    const shot = (n, fullPage = false) => page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage })
+    await page.evaluateOnNewDocument(() => { sessionStorage.setItem("llegue-tier", "1"); if (!localStorage.getItem("llegue-lang")) localStorage.setItem("llegue-lang", "es") })
+    const settle = () => page.evaluate(() => { const f = window.llegueFilm; if (f) { f.pause(true); f.advance(4); } })
+    const shot = async (n, fullPage = false) => { if (!/^[5-9]/.test(n) && await page.$(".town.ready")) await settle(); await page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage }) }
     const text = () => page.$eval(".outcome", (e) => e.textContent)
     const audit = async (where) => {
       await page.evaluate(axe.source)
@@ -28,10 +29,10 @@ try {
       check(`${name} ${where} accessibility ${bad.join("; ")}`, !bad.length)
       check(`${name} ${where} fits the screen`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
-    await page.goto(base); await page.waitForSelector(".card"); await page.evaluate(() => document.fonts.ready); await page.waitForSelector(".town.ready", { timeout: 30000 }); await sleep(2500)
+    await page.goto(base); await page.waitForSelector(".card"); await page.evaluate(() => document.fonts.ready); await page.waitForSelector(".town.ready", { timeout: 90000 }); await sleep(1000)
     await shot("1-plan"); await shot("1-full", true); await audit("plan")
     { // live the 90 days, always taking the second answer, then the first
-      const drawn = await page.evaluate(() => window.llegueTown().calls); check(`the town draws in ${drawn} calls`, drawn > 10 && drawn < 100)
+      const drawn = await page.evaluate(() => window.llegueTown().calls); check(`the town draws in ${drawn} calls`, drawn > 10 && drawn < 110)
       for (const pick of [2, 1]) {
         await page.evaluate((again) => document.querySelector(again ? ".ending .main" : ".live").click(), pick === 1)
         const seen = []

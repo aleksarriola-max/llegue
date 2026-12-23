@@ -3,7 +3,8 @@ import { RULES, type TaskId } from "../engine/rules"
 import { HORIZON, type Profile, type Result } from "../engine/sim"
 import { t, type Lang, type Text } from "../i18n"
 import { stops, WHERE, type Place } from "../town/map"
-import type { Look, TownScene } from "../town/scene"
+import { STAGE } from "../town/stage"
+import type { Act, Look, TownScene } from "../town/scene"
 
 const NAMES: Record<Place, Text> = {
   home: { es: "Casa", en: "Home" }, school: { es: "Escuela", en: "School" }, health: { es: "Seguro médico", en: "Insurance" },
@@ -30,18 +31,19 @@ function lookOf(p: Profile, r: Result): Look {
   }
 }
 
-type Props = { living: boolean; profile: Profile; result: Result; day: number; focus: TaskId | null; lang: Lang; onOpen: (id: TaskId) => void; children: ReactNode }
+type Props = { living: boolean; profile: Profile; result: Result; day: number; act: Act; lang: Lang; onOpen: (id: TaskId) => void; children: ReactNode }
 /** The family's town. It draws the simulation and decides nothing, so the page works the same without it. */
-export function Town({ living, profile, result, day, focus, lang, onOpen, children }: Props) {
+export function Town({ living, profile, result, day, act, lang, onOpen, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null)
   const labels = useRef<Partial<Record<Place, HTMLButtonElement | null>>>({})
   const [scene, setScene] = useState<TownScene | null>(null)
   const look = useMemo(() => lookOf(profile, result), [profile, result])
   useEffect(() => {
     let made: TownScene | null = null, left = false
-    import("../town/scene").then(({ createScene }) => {
+    import("../town/scene").then(async ({ createScene, loadTown }) => {
+      const parts = await loadTown((part) => box.current?.style.setProperty("--loaded", String(part)))
       if (left || !canvas.current) return
-      try { made = createScene(canvas.current, matchMedia("(prefers-reduced-motion: reduce)").matches) } catch { return box.current?.classList.add("flat") }
+      try { made = createScene(canvas.current, matchMedia("(prefers-reduced-motion: reduce)").matches, parts) } catch { return box.current?.classList.add("flat") }
       made.onFrame((project, gloom) => {
         box.current?.classList.toggle("dusk", gloom > 0.5)
         for (const [name, el] of Object.entries(labels.current) as [Place, HTMLButtonElement | null][]) {
@@ -50,26 +52,27 @@ export function Town({ living, profile, result, day, focus, lang, onOpen, childr
           el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`
         }
       })
-      Object.assign(window, { llegueTown: made.info })
+      Object.assign(window, { llegueTown: made.info, llegueFilm: made })
       setScene(made)
     }).catch(() => box.current?.classList.add("flat"))
     return () => { left = true; made?.dispose() }
   }, [])
   useEffect(() => scene?.setLook(look), [scene, look])
   useEffect(() => scene?.setDay(day), [scene, day])
-  useEffect(() => scene?.setFocus(focus ? WHERE[focus] : null), [scene, focus])
+  useEffect(() => scene?.setAct(act, living), [scene, act, living])
 
-  const used = [...new Set([...result.tasks.map((x) => x.id), ...(focus ? [focus] : [])].map((id) => WHERE[id]))]
+  const here = act && "event" in act ? STAGE[act.event].ask.place : null
+  const used = [...new Set(result.tasks.map((x) => x.id).map((id) => WHERE[id]))]
   return (
-    <div className={"town" + (scene ? " ready" : "") + (focus ? " near" : "") + (living ? " living" : "")} ref={box}>
+    <div className={"town" + (scene ? " ready" : "") + (act ? " near" : "") + (living ? " living" : "")} ref={box}>
       <canvas ref={canvas} aria-hidden />
       <div className="signs">
         {used.map((name) => {
-          const first = result.tasks.find((x) => WHERE[x.id] === name) ?? { id: focus! }
+          const first = result.tasks.find((x) => WHERE[x.id] === name) !
           const shut = look.shut[name] !== undefined && day >= look.shut[name]
           const busy = result.tasks.some((x) => WHERE[x.id] === name && x.start !== null && day >= x.start && day < x.start + 4)
           return (
-            <button key={name} ref={(el) => { labels.current[name] = el }} className={(shut ? "shut" : busy ? "busy" : "") + (focus && WHERE[focus] === name ? " here" : "")}
+            <button key={name} ref={(el) => { labels.current[name] = el }} className={(shut ? "shut" : busy ? "busy" : "") + (here === name ? " here" : "")}
               onClick={() => onOpen(first.id)} title={t(RULES[first.id].title, lang)}>{t(NAMES[name], lang)}</button>
           )
         })}

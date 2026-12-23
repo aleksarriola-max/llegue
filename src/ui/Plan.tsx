@@ -12,6 +12,7 @@ import { Say } from "./speech"
 import type { Letter } from "./store"
 import { START, Story, type StoryState } from "./Story"
 import { Timeline } from "./Timeline"
+import type { Act } from "../town/scene"
 import { Town } from "./Town"
 
 type Props = { profile: Profile; mine: boolean; letters: Letter[]; lang: Lang; onProfile: (p: Profile) => void; onForget: () => void; open: TaskId | null; setOpen: (id: TaskId | null) => void }
@@ -85,6 +86,7 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
     setEdits((e) => ({ takes: e.takes, nothing: true }))
     sweep(100)
   }
+  const act = useMemo<Act>(() => !story ? null : story.over ? { end: now.doors.some((d) => d.state === "missed" && d.day <= HORIZON) ? 1 : 0 } : story.event ? { event: story.event.id, pick: null } : story.just ? { event: story.just.event.id, pick: story.just.pick } : null, [story, now])
   const save = () => {
     const url = URL.createObjectURL(new Blob([calendar(profile, now, letters, lang)], { type: "text/calendar" }))
     Object.assign(document.createElement("a"), { href: url, download: "llegue.ics" }).click()
@@ -93,7 +95,7 @@ export function Plan({ profile: asked, mine, letters, lang, onProfile, onForget,
 
   return (
     <>
-      <Town living={!!story} profile={profile} result={now} day={cursor} focus={story?.event?.at ?? story?.just?.event.at ?? null} lang={lang} onOpen={setOpen}>
+      <Town living={!!story} profile={profile} result={now} day={cursor} act={act} lang={lang} onOpen={setOpen}>
       <div className="intro">
         <h1>{es ? <>Nadie te explica el país. <em>LLEGUÉ te lo simula.</em></> : <>Nobody explains the country to you. <em>LLEGUÉ simulates it.</em></>}</h1>
         <p>{mine ? (es ? "Estos son tus primeros 90 días. Vívelos con sorpresas, o mueve un trámite abajo y mira qué pasa." : "These are your first 90 days. Live them with surprises, or move a step below and see what happens.")
